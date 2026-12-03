@@ -1,0 +1,15 @@
+# Lịch sử thay đổi PRD
+
+[Quản lý tài liệu](README.md) · [PRD](../../PRD.md)
+
+## 1.1 — 03/12/2026
+
+- Chia bản PRD 1.0 thành tài liệu theo nhóm chủ đề; PRD.md trở thành tổng quan và mục lục.
+- Giữ nguyên định nghĩa yêu cầu và các ID FR/NFR/AT/PERF/RISK/DEC.
+- Thay tham chiếu số mục của bản một file bằng liên kết tương đối giữa các đặc tả.
+- Thêm backlog theo G0–G4, quy tắc bảo trì tài liệu, mẫu ADR/benchmark/handoff và cầu nối CLAUDE.md.
+- Đồng bộ AGENTS.md theo cấu trúc mới. Không bổ sung kết quả benchmark hoặc tuyên bố code đã hoàn thành.
+
+## 1.0 — 03/12/2026
+
+Bản PRD đầy đủ đầu tiên, dựa trên cuộc trao đổi “Công cụ redraw truyện” và yêu cầu Manga Redraw Studio; có AGENTS.md đi kèm. Chưa có triển khai/benchmark được xác minh.
