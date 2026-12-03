@@ -12,12 +12,13 @@ class CleanJob:
     collected: bool = False
 
 class CleanWorker:
-    def __init__(self, executor):
+    def __init__(self, executor, backend=clean_crop):
         self._executor = executor
+        self._backend = backend
 
     def submit(self, session):
         request = session.start_clean()
-        future = self._executor.submit(clean_crop, request.image.copy(), request.mask.copy())
+        future = self._executor.submit(self._backend, request.image.copy(), request.mask.copy())
         return CleanJob(request, future, session)
 
     def cancel(self, job):
@@ -32,5 +33,15 @@ class CleanWorker:
         if not job.future.done():
             raise RuntimeError('Job is still running')
         job.collected = True
-        bbox, rgb = job.future.result()
-        session.accept_clean(job.request, bbox, rgb)
+        try:
+            result = job.future.result()
+        except BaseException:
+            if hasattr(session, 'fail_clean'):
+                session.fail_clean(job.request)
+            raise
+        if len(result) == 3:
+            bbox, rgb, provenance = result
+            session.accept_clean(job.request, bbox, rgb, provenance=provenance)
+        else:
+            bbox, rgb = result
+            session.accept_clean(job.request, bbox, rgb)

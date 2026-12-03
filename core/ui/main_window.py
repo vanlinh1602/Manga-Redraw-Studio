@@ -37,13 +37,13 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self.center)
         panel = QWidget(); panel.setMaximumWidth(300); panel_layout = QVBoxLayout(panel)
         self.details = QLabel('Chưa có ảnh'); self.details.setWordWrap(True); panel_layout.addWidget(self.details)
-        for text, callback in [('Duyệt mask',self.approve_mask),('Clean CPU',self.start_clean),('Xem ảnh gốc',self.show_original),('Xem kết quả',self.show_result),('Duyệt kết quả',self.approve_result),('Xuất PNG',self.export_current)]:
+        for text, callback in [('Duyệt mask',self.approve_mask),('Clean LaMa GPU',self.start_clean),('Hủy Clean',self.cancel_clean),('Xem ảnh gốc',self.show_original),('Xem kết quả',self.show_result),('Duyệt kết quả',self.approve_result),('Xuất PNG',self.export_current)]:
             button = QPushButton(text); button.clicked.connect(callback); panel_layout.addWidget(button)
         help_text = QLabel('Đa giác: nhấn chuột phải để kết thúc. Kéo bằng nút chuột giữa để pan. Cuộn chuột để zoom.')
         help_text.setWordWrap(True); panel_layout.addWidget(help_text)
         panel_layout.addStretch(); splitter.addWidget(panel); splitter.setSizes([200,760,220])
         self.coordinates = QLabel('x: ?  y: ?'); layout.addWidget(self.coordinates)
-        self.notice = QLabel('Sẵn sàng. LaMa và FLUX chưa khả dụng.'); self.notice.setWordWrap(True); layout.addWidget(self.notice)
+        self.notice = QLabel('Sẵn sàng. LaMa GPU thử nghiệm; FLUX chưa khả dụng.'); self.notice.setWordWrap(True); layout.addWidget(self.notice)
         self._ids = []
         self._timer = QTimer(self); self._timer.timeout.connect(self._poll)
         for shortcut, action in [('Ctrl+Z',lambda: self.canvas and self.canvas.undo()),('Ctrl+Y',lambda: self.canvas and self.canvas.redo())]:
@@ -60,6 +60,12 @@ class MainWindow(QMainWindow):
             'RAW_LOCK_VIOLATION': 'Kiểm tra pixel thất bại; xuất đã bị chặn.',
             'PROJECT_LOCKED': 'Project đang được mở để ghi ở nơi khác.',
             'OUTPUT_INVALID': 'Kết quả không hợp lệ; hãy chạy Clean lại.'
+            ,'BACKEND_UNAVAILABLE': 'LaMa GPU không khả dụng; kiểm tra runtime và GPU NVIDIA.'
+            ,'MODEL_MISSING': 'Thiếu model LaMa; hãy chuẩn bị model cục bộ.'
+            ,'MODEL_HASH_MISMATCH': 'Model LaMa sai checksum; hãy kiểm tra model.'
+            ,'LICENSE_BLOCKED': 'Quyền dùng model chưa được xác nhận.'
+            ,'GPU_OOM': 'GPU không đủ bộ nhớ; hãy giảm vùng xử lý và chạy lại.'
+            ,'CANCELLED': 'Tác vụ đã hủy; kết quả không được áp dụng.'
         }
         for code, action in actions.items():
             if code in message:
@@ -131,12 +137,17 @@ class MainWindow(QMainWindow):
     def start_clean(self):
         if self.current_page is None: return
         if self.active_job is not None:
-            self.notice.setText('Clean CPU đang chạy; vui lòng chờ.'); return
+            self.notice.setText('Clean đang chạy; vui lòng chờ.'); return
         try:
             self._job_page = self.current_page
             self.active_job = self.workspace.clean(self.current_page)
-            self.notice.setText('Đang Clean bằng CPU…'); self._timer.start(50)
+            self.notice.setText('Đang Clean…'); self._timer.start(50)
         except Exception as exc: self._error(exc)
+
+    def cancel_clean(self):
+        if self.active_job is None: return
+        confirmed = self.workspace.cancel(self.active_job)
+        self.notice.setText('Đã hủy tác vụ.' if confirmed else 'Đã yêu cầu hủy; đang chờ tác vụ dừng.')
 
     def _poll(self):
         if self.active_job is None or not self.active_job.future.done(): return

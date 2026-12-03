@@ -7,6 +7,7 @@ from core.application.clean_worker import CleanWorker
 class DeferredExecutor:
     def __init__(self): self.future = Future()
     def submit(self, fn, *args):
+        self.function = fn
         self.args = args
         return self.future
 
@@ -39,5 +40,12 @@ class CleanWorkerTests(unittest.TestCase):
         image, mask = self.executor.args
         self.assertTrue((image == 0).all())
         self.assertEqual(mask[1,1], 255)
+
+    def test_worker_accepts_explicit_backend(self):
+        def backend(image, mask):
+            return (0, 0, 4, 4), image
+        worker = CleanWorker(self.executor, backend=backend)
+        worker.submit(self.session)
+        self.assertIs(self.executor.function, backend)
 
 if __name__ == '__main__': unittest.main()

@@ -52,6 +52,36 @@ class PersistentPipelineTests(unittest.TestCase):
         self.session.edit_mask(self.mask)
         with self.assertRaises(ValueError): self.session.approved_composition()
 
+    def test_worker_persists_backend_provenance(self):
+        self.session.edit_mask(self.mask); self.session.approve_mask()
+        provenance = {'backend_id': 'lama', 'actual_device': 'cuda:0'}
+        def backend(image, mask):
+            return (0, 0, 12, 12), np.zeros((12, 12, 3), np.uint8), provenance
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            worker = CleanWorker(executor, backend=backend)
+            job = worker.submit(self.session)
+            job.future.result(timeout=10)
+            worker.collect(self.session, job)
+        stored = self.store.candidate_provenance(self.region)
+        self.assertEqual(stored['backend_id'], provenance['backend_id'])
+        self.assertEqual(stored['actual_device'], provenance['actual_device'])
+        self.assertEqual(stored['attempt_id'], job.request.attempt_id)
+        self.assertEqual(len(stored['request_fingerprint']), 64)
+
+    def test_failed_backend_ends_attempt(self):
+        self.session.edit_mask(self.mask); self.session.approve_mask()
+        def backend(image, mask):
+            raise RuntimeError('GPU_OOM')
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            worker = CleanWorker(executor, backend=backend)
+            job = worker.submit(self.session)
+            with self.assertRaisesRegex(RuntimeError, 'GPU_OOM'):
+                job.future.result(timeout=10)
+            with self.assertRaisesRegex(RuntimeError, 'GPU_OOM'):
+                worker.collect(self.session, job)
+        row = self.store._db.execute('SELECT state FROM m0_attempts WHERE id=?', (job.request.attempt_id,)).fetchone()
+        self.assertEqual(row, ('failed',))
+
     def test_late_result_is_rejected_after_mask_edit(self):
         self.session.edit_mask(self.mask); self.session.approve_mask()
         request = self.session.start_clean()

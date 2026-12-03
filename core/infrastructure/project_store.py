@@ -58,8 +58,10 @@ class ProjectStore:
             self._db.execute('PRAGMA foreign_keys=ON')
             row = self._db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
             marker = self._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone()
-            if row is None or row[0] != '1' or marker != ('2',):
+            if row is None or row[0] != '1' or marker not in (('2',), ('3',)):
                 raise ValueError('SCHEMA_TOO_NEW or unsupported schema')
+            if marker == ('2',):
+                self._migrate_v2()
             with self._db:
                 self._db.execute("UPDATE m0_attempts SET state='interrupted' WHERE state IN ('running','cancel_requested')")
         except BaseException:
@@ -82,11 +84,12 @@ class ProjectStore:
                 CREATE TABLE m0_attempts(id TEXT PRIMARY KEY, region_id TEXT NOT NULL REFERENCES regions(id), mask_revision INTEGER NOT NULL, mask_sha256 TEXT NOT NULL, source_pixel_sha256 TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(region_id,mask_revision) REFERENCES mask_revisions(region_id,revision));
                 CREATE TABLE m0_candidates(id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL UNIQUE REFERENCES m0_attempts(id), region_id TEXT NOT NULL REFERENCES regions(id), mask_revision INTEGER NOT NULL, patch_relpath TEXT NOT NULL, patch_sha256 TEXT NOT NULL, bbox_json TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(region_id,mask_revision) REFERENCES mask_revisions(region_id,revision));
                 CREATE TABLE m0_compositions(id TEXT PRIMARY KEY, candidate_id TEXT NOT NULL REFERENCES m0_candidates(id), pixel_sha256 TEXT NOT NULL, mask_sha256 TEXT NOT NULL, accepted_at TEXT NOT NULL, technical_status TEXT NOT NULL);
+                CREATE TABLE m0_candidate_provenance(candidate_id TEXT PRIMARY KEY REFERENCES m0_candidates(id), provenance_json TEXT NOT NULL);
 
             ''')
             now = _now()
             db.execute('INSERT INTO meta VALUES (?,?)', ('schema_version', '1'))
-            db.execute('INSERT INTO meta VALUES (?,?)', ('m0_store_version', '2'))
+            db.execute('INSERT INTO meta VALUES (?,?)', ('m0_store_version', '3'))
             db.execute('INSERT INTO projects VALUES (?,?,?,?,?,?,?)', (str(uuid4()), name, now, now, '0.0.0', 1, '{}'))
             db.commit()
         finally:
@@ -104,6 +107,31 @@ class ProjectStore:
         if self._lock_file is not None:
             self._lock_file.close()
             self._lock_file = None
+
+    def _migrate_v2(self):
+        if self._db.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+            raise IntegrityError('Project integrity check failed')
+        backup = self.root / ('project-v2-backup-' + str(uuid4()) + '.sqlite3')
+        with backup.open('xb'):
+            pass
+        backup_valid = False
+        try:
+            target = sqlite3.connect(backup)
+            try:
+                self._db.backup(target)
+                if target.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+                    raise IntegrityError('Backup integrity check failed')
+                backup_valid = True
+            finally:
+                target.close()
+            with self._db:
+                self._db.execute('BEGIN IMMEDIATE')
+                self._db.execute('CREATE TABLE m0_candidate_provenance(candidate_id TEXT PRIMARY KEY REFERENCES m0_candidates(id), provenance_json TEXT NOT NULL)')
+                self._db.execute("UPDATE meta SET value='3' WHERE key='m0_store_version'")
+        except BaseException:
+            if not backup_valid:
+                backup.unlink(missing_ok=True)
+            raise
 
     def _path(self, relative):
         p = PurePosixPath(relative)
@@ -272,6 +300,10 @@ class ProjectStore:
         with self._db:
             self._db.execute("UPDATE m0_attempts SET state='cancel_requested' WHERE id=? AND region_id=? AND state='running'", (attempt_id, region))
 
+    def fail_attempt(self, region, attempt_id):
+        with self._db:
+            self._db.execute("UPDATE m0_attempts SET state='failed' WHERE id=? AND region_id=? AND state='running'", (attempt_id, region))
+
     def _valid_attempt(self, region, attempt_id):
         row = self._db.execute('SELECT mask_revision,mask_sha256,source_pixel_sha256,state FROM m0_attempts WHERE id=? AND region_id=?', (attempt_id, region)).fetchone()
         if row is None or row[3] != 'running' or self.current_revision(region) != row[0]:
@@ -284,7 +316,7 @@ class ProjectStore:
             raise StaleRevision('STALE_REVISION')
         return row[0], mask.pixels
 
-    def save_candidate(self, region, attempt_id, bbox, rgb):
+    def save_candidate(self, region, attempt_id, bbox, rgb, provenance=None):
         revision, mask = self._valid_attempt(region, attempt_id)
         original = self.baseline_for_region(region)
         if not isinstance(rgb, np.ndarray): raise ValueError('OUTPUT_INVALID')
@@ -311,6 +343,7 @@ class ProjectStore:
             with self._db:
                 self._valid_attempt(region, attempt_id)
                 self._db.execute('INSERT INTO m0_candidates VALUES (?,?,?,?,?,?,?,?,?)', (candidate_id, attempt_id, region, revision, path.relative_to(self.root).as_posix(), sha256(data).hexdigest(), json.dumps(list(bbox)), 'available', _now()))
+                self._db.execute('INSERT INTO m0_candidate_provenance VALUES (?,?)', (candidate_id, json.dumps(provenance or {}, sort_keys=True, allow_nan=False)))
                 self._db.execute("UPDATE m0_attempts SET state='succeeded' WHERE id=? AND state='running'", (attempt_id,))
                 self._db.execute("UPDATE regions SET state='candidate_ready' WHERE id=?", (region,))
         except BaseException:
@@ -347,6 +380,11 @@ class ProjectStore:
 
     def candidate_preview(self, region):
         return self._candidate(region)[2]
+
+    def candidate_provenance(self, region):
+        candidate_id = self._candidate(region)[0]
+        row = self._db.execute('SELECT provenance_json FROM m0_candidate_provenance WHERE candidate_id=?', (candidate_id,)).fetchone()
+        return json.loads(row[0]) if row else None
 
     def current_candidate_path(self, region):
         return self._path(self._candidate(region)[1])

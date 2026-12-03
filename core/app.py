@@ -5,10 +5,12 @@ from core.application.workspace import Workspace
 
 
 def create_workspace(tool_root):
+    from core.engines.lama_backend import LamaBackend
     root = Path(tool_root).resolve()
     projects = root / 'projects'
     projects.mkdir(parents=True, exist_ok=True)
-    return Workspace(projects / str(uuid4()), root / 'exports')
+    return Workspace(projects / str(uuid4()), root / 'exports',
+                     backend=LamaBackend(root, usage_status='approved_for_declared_use'))
 
 
 def main(tool_root=None):

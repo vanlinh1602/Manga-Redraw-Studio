@@ -6,9 +6,9 @@ Dự án desktop Windows tiếng Việt để clean/redraw truyện, với yêu 
 
 Bản hiện tại **chưa qua G0 hoặc G1**, chưa phải bản phát hành. Trên máy đã có Python nhúng và các wheel thử trong `runtime/g0-python-3.12.10` và `runtime/g0-probe`, chạy `run.bat`. Launcher dùng runtime thử dưới thư mục dự án, không cài Python hệ thống. Nếu thiếu runtime, launcher sẽ báo lỗi; `install.bat` chưa phải trình cài đặt hoàn chỉnh.
 
-Trong cửa sổ: mở ảnh/thư mục → chọn cọ, tẩy, hình chữ nhật hoặc đa giác → duyệt mask → Clean CPU → xem và duyệt kết quả → xuất PNG. Nhấn chuột phải kết thúc đa giác, kéo bằng nút giữa để pan; chọn zoom hoặc cuộn chuột để zoom. Kết quả mặc định nằm trong `exports/<run-id>/`, kèm manifest M0 thử nghiệm. Mỗi lần khởi động tạo project mới trong `projects/`; giao diện chưa hỗ trợ mở lại project.
+Trong cửa sổ: mở ảnh/thư mục → chọn cọ, tẩy, hình chữ nhật hoặc đa giác → duyệt mask → Clean LaMa GPU → xem và duyệt kết quả → xuất PNG. Nhấn chuột phải kết thúc đa giác, kéo bằng nút giữa để pan; chọn zoom hoặc cuộn chuột để zoom. Kết quả mặc định nằm trong `exports/<run-id>/`, kèm manifest M0 thử nghiệm. Mỗi lần khởi động tạo project mới trong `projects/`; giao diện chưa hỗ trợ mở lại project.
 
-Chỉ duyệt và xuất được trang có một region; LaMa/FLUX chưa hoạt động trong ứng dụng. Đây là luồng CPU thử nghiệm có sẵn trước quyết định đổi phạm vi; [PRD 1.5](PRD.md) yêu cầu LaMa GPU cho G1 và hoãn Clean CPU sau v1. Giao diện, runtime, giới hạn ảnh dài và offline chưa được nghiệm thu. Không dùng bản thử nghiệm cho dữ liệu quan trọng khi chưa có bản sao an toàn.
+Chỉ duyệt và xuất được trang có một region. LaMa GPU thử nghiệm cần runtime `runtime/lama-cuda-probe`, mã upstream đã pin trong `runtime/lama-upstream`, checkpoint và config đúng hash trong `models/lama-05cb2be7/`; không tự tải model hoặc chuyển sang CPU. Bản thử dành cho mục đích phi thương mại đã khai báo; quyền phân phối weights chưa được xác nhận. Crop lớn hơn 1024 pixel bị từ chối, chưa chia tile. FLUX chưa khả dụng. Giao diện, runtime portable, ảnh dài và offline chưa được nghiệm thu; giữ bản sao an toàn cho dữ liệu quan trọng.
 
 ## Phát triển và bằng chứng
 

@@ -26,13 +26,13 @@ class Page:
         self.session.edit_mask(self.editor.mask)
 
 class Workspace:
-    def __init__(self, project_root, export_root):
+    def __init__(self, project_root, export_root, backend=None):
         self.store = ProjectStore.create(project_root, 'Dự án')
         self.export_root = Path(export_root)
         self._pages = {}
         self._imports = []
         self._executor = ThreadPoolExecutor(max_workers=1)
-        self._worker = CleanWorker(self._executor)
+        self._worker = CleanWorker(self._executor, backend=backend) if backend else CleanWorker(self._executor)
 
     def close(self):
         self._executor.shutdown(wait=True, cancel_futures=True)
@@ -54,6 +54,9 @@ class Workspace:
 
     def collect(self, page, job):
         self._worker.collect(page.session, job)
+
+    def cancel(self, job):
+        return self._worker.cancel(job)
 
     def preview(self, page):
         return self.store.candidate_preview(page.region)
@@ -90,6 +93,7 @@ class Workspace:
                               'mask_union_sha256': sha256(mask.tobytes()).hexdigest(),
                               'outside_changed_pixels': 0,
                               'icc_preserved': True})
+                entry['selected_patch_provenance'] = self.store.candidate_provenance(page.region)
             if item.error:
                 entry['reason'] = item.error
             pages.append(entry)
