@@ -4,15 +4,15 @@
 
 ## Cách sử dụng
 
-Đây là các lát công việc để bắt đầu triển khai, không thay bảng FR/NFR hoặc acceptance tests. Toàn bộ task hiện là **planned**, người phụ trách chưa giao; chưa có code/test/model được xác minh. Khi triển khai, cập nhật status/owner và thêm link commit/report vào task, hoặc chuyển chi tiết sang issue tracker nhưng giữ mapping ID.
+Đây là các lát công việc để bắt đầu triển khai, không thay bảng FR/NFR hoặc acceptance tests. Trạng thái và bằng chứng từng task được ghi dưới đây; chưa có chức năng ứng dụng hay model được xác minh. Khi triển khai, cập nhật status/owner và thêm link commit/report vào task, hoặc chuyển chi tiết sang issue tracker nhưng giữ mapping ID.
 
 Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy độc lập khi không sửa chung file. Các gate phát hành vẫn theo thứ tự roadmap: việc spike FLUX ở G0 không nghĩa G3 đã pass. Công việc GPU luôn dùng chung một lease.
 
 | Task | Gate | Công việc | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|
-| [TASK-001](#task-001) | G0 | Kiểm kê máy Windows, driver và runtime | — | planned |
-| [TASK-002](#task-002) | G0 | Chuẩn bị corpus và quyền sử dụng | TASK-001 | planned |
-| [TASK-003](#task-003) | G0 | Spike model và backend trên máy đích | TASK-001 | planned |
+| [TASK-001](#task-001) | G0 | Kiểm kê máy Windows, driver và runtime | — | in_progress |
+| [TASK-002](#task-002) | G0 | Chuẩn bị corpus và quyền sử dụng | TASK-001 | blocked |
+| [TASK-003](#task-003) | G0 | Spike model và backend trên máy đích | TASK-001 | blocked |
 | [TASK-004](#task-004) | G1 | Baseline immutable và import ảnh an toàn | TASK-001 | planned |
 | [TASK-005](#task-005) | G1 | Mask revision, approval và editor tối thiểu | TASK-004 | planned |
 | [TASK-006](#task-006) | G1 | Crop compositor và pixel guard | TASK-004, TASK-005 | planned |
@@ -32,34 +32,34 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 
 ## TASK-001 — Kiểm kê máy Windows, driver và runtime
 
-- Gate: G0. Status: planned. Owner: chưa giao.
+- Gate: G0. Status: in_progress. Owner: Codex, phiên 03/12/2026.
 - Phụ thuộc: —.
 - Yêu cầu: NFR-004, NFR-012, NFR-014, NFR-016.
 - Nghiệm thu: AT-024, AT-030, AT-031 theo phạm vi; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Inventory máy tham chiếu và cấu hình không NVIDIA khi có; tổ hợp Python/Qt/AI pin được và lockfile; ghi rõ phần chưa thử. Không suy cấu hình tối thiểu từ một máy.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Bằng chứng: [khảo sát Windows và runtime thử](../../benchmarks/2026-12-03-g0-initial/report.md); runtime portable, lockfile và máy không NVIDIA chưa xác minh.
 
 <a id="task-002"></a>
 
 ## TASK-002 — Chuẩn bị corpus và quyền sử dụng
 
-- Gate: G0. Status: planned. Owner: chưa giao.
+- Gate: G0. Status: blocked. Owner: Codex phối hợp chủ sản phẩm.
 - Phụ thuộc: TASK-001.
 - Yêu cầu: FR-004, FR-017, NFR-011.
 - Nghiệm thu: AT-004, AT-027, AT-030; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Manifest/hash, chia tuning/holdout, nhãn/reference mask; chốt ngưỡng trước đánh giá.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Bằng chứng: [manifest 39 ảnh](../../benchmarks/2026-12-03-g0-initial/corpus-manifest.json); cần xác nhận phân chương, đủ 100 vùng SFX, phân tập, nhãn/reference mask và quyết định ngưỡng.
 
 <a id="task-003"></a>
 
 ## TASK-003 — Spike model và backend trên máy đích
 
-- Gate: G0. Status: planned. Owner: chưa giao.
+- Gate: G0. Status: blocked. Owner: Codex phối hợp chủ sản phẩm.
 - Phụ thuộc: TASK-001.
 - Yêu cầu: FR-007, FR-008, FR-009, FR-022, FR-028.
 - Nghiệm thu: AT-007, AT-008, AT-009, AT-018; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Báo 5 crop/backend, VRAM/RAM/timing/lỗi, model/workflow hashes và license ledger; không thay bằng mock.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Bằng chứng: [spike OpenCV, Big LaMa và FLUX/VAE đã hash](../../benchmarks/2026-12-03-g0-initial/report.md); chưa smoke model thật; FLUX còn cần encoder, runtime và workflow; các backend cần mẫu thực đủ điều kiện.
 
 <a id="task-004"></a>
 
