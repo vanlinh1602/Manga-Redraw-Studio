@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản bộ PRD | 1.2 — hỗ trợ nhiều cấu hình Windows |
+| Phiên bản bộ PRD | 1.3 — cấu trúc repository theo yêu cầu |
 | Ngày cập nhật | 03/12/2026, múi giờ Việt Nam |
 | Nền tảng | Windows 11 x64, Python/PySide6 portable, AI local |
 | Máy tham chiếu | Intel Core i7 thế hệ 14, RAM 64 GB, RTX 4060 Ti 16 GB; không phải cấu hình bắt buộc |

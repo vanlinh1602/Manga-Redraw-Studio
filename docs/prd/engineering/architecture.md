@@ -32,31 +32,34 @@ UI chỉ phát command và nhận state/event qua Qt signals, không sửa DB ha
 
 App có một process UI, một scheduler/store writer; worker inference được tạo khi cần. LaMa và ComfyUI không cùng giữ model nặng trong GPU: release/unload có xác nhận trước chuyển backend. Dùng subprocess để cô lập CUDA/Paddle và dependencies xung đột; nếu cần runtime riêng cho detector, vẫn nằm dưới `runtime/`, không cài toàn cục. Không tạo microservice ngoài máy hoặc plugin loader tổng quát trong v1.
 
-## Layout repository đề xuất
+## Layout repository
 
 ```text
-PRD.md
-AGENTS.md
-CLAUDE.md                   # có thể thêm cầu nối chỉ dẫn đọc AGENTS.md, không chép hai bộ quy tắc
+run.bat                # sẽ chạy ứng dụng khi được triển khai
+install.bat                 # sẽ chuẩn bị môi trường khi được triển khai
+core/
+  app.py                    # điểm vào ứng dụng
+  ui/                       # giao diện PySide6
+  engines/                  # adapter OpenCV, LaMa và ComfyUI
+  detectors/                # adapter detector
+  workflows/                # workflow API-format đã pin và allowlist
+  domain/                   # IDs, states và contracts khi triển khai
+  image_core/               # mask, crop, compositor và RAW LOCK khi triển khai
+  application/              # commands, approvals và điều phối khi triển khai
+  infrastructure/           # store, file I/O và registry khi triển khai
+runtime/{python,ComfyUI}/
+models/{detection,lama,flux,vae,text_encoders}/
+download/
+projects/
+output/
+tests/
+logs/
 pyproject.toml
-<dependency-lockfile>        # chọn một cơ chế khóa tại G0, không duy trì nhiều lock song song
-src/manga_redraw_studio/
-  domain/                   # IDs, dataclasses, states, contracts
-  core/                     # masks, coordinates, crop, compose, raw_lock
-  application/              # commands, job orchestration, approvals
-  infrastructure/           # project store, file I/O, model registry, diagnostics
-  backends/                 # opencv, lama, comfyui, detector adapters
-  ui/                       # PySide6 views/controllers
-  __main__.py
-workflows/                  # API-format ComfyUI workflow đã whitelist và version
-presets/                    # preset schema + bản khởi điểm đã ghi trạng thái kiểm thử
-tests/{unit,integration,gpu,fixtures}/
-scripts/                    # build portable, smoke test, benchmark khi được triển khai
+<dependency-lockfile>        # chọn tại G0
 docs/{prd,adr,benchmarks,handoffs}/
-licenses/                   # notices, SBOM và bản license gắn version
 ```
 
-Đây là cấu trúc cần tạo khi phát triển, không phải các file đang tồn tại. Không scaffold module rỗng chỉ để khớp cây. Đặt một chức năng vào lớp tương ứng khi có code thực. Runtime/model/projects/exports không commit vào Git.
+Cây theo hình tham chiếu do chủ sản phẩm yêu cầu; thư mục giữ chỗ không đồng nghĩa chức năng đã tồn tại. `core` là package bao, không phải toàn bộ lõi ảnh: `core/domain` và `core/image_core` phải độc lập Qt/Torch/Paddle/ComfyUI. Runtime/model/download/projects/output/logs là dữ liệu local không commit. Layout portable và tên thư mục export thực tế tiếp tục theo [đặc tả portable](portable-layout.md); chưa coi hai cây là cùng một artifact.
 
 ## Tài liệu liên quan
 

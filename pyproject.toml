@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "manga-redraw-studio"
+version = "0.0.0"
+description = "Desktop workspace for manga redraw"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+include = ["core", "core.*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["gpu: tests requiring a GPU and explicitly prepared models"]

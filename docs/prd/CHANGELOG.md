@@ -2,6 +2,10 @@
 
 [Quản lý tài liệu](README.md) · [PRD](../../PRD.md)
 
+## 1.3 — 03/12/2026
+
+- Chủ sản phẩm yêu cầu cấu trúc repository theo hình tham chiếu; giữ ranh giới lõi ảnh và backend, không thay layout portable hay contract.
+
 ## 1.2 — 03/12/2026
 
 - Chủ sản phẩm chấp nhận hỗ trợ nhiều cấu hình Windows; CPU Clean không cần GPU NVIDIA, AI GPU AMD/Intel để sau v1. Thêm NFR-016 và AT-031; cấu hình tối thiểu chờ kiểm thử.

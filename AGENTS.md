@@ -1,6 +1,6 @@
 # AGENTS.md — Manga Redraw Studio
 
-Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.2 ngày 03/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
+Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.3 ngày 03/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
 
 ## 1. Mục tiêu và phạm vi
 
@@ -35,11 +35,11 @@ Nếu thiếu quyết định nhỏ có thể đảo ngược, dùng mặc đị
 
 ## 4. Kiến trúc và contract
 
-- `domain/` và `core/` độc lập Qt/Torch/Paddle/ComfyUI; unit suite CPU không tải model.
-- `application/` quản lý commands, queue, approval/revision và checkpoint; UI chỉ giao tiếp qua service/state/signals.
-- `infrastructure/` quản lý SQLite/file I/O/model registry/diagnostics; ảnh immutable nằm ở file, metadata ở SQLite.
-- `backends/` triển khai `capabilities`, `healthcheck`, `submit`, `poll`, `cancel`, `fetch_result` theo [backend contract](docs/prd/engineering/backend-contracts.md). Mọi adapter trả patch đúng source crop size sau bỏ pad/inverse-resize; không trả final page để export trực tiếp.
-- `workflows/` chỉ lưu workflow API-format đã pin/allowlist. ComfyUI dùng instance local riêng do app quản lý; lưu prompt_id và reconcile history trước resubmit. Không gọi interrupt vào queue dùng chung.
+- `core/domain/` và `core/image_core/` độc lập Qt/Torch/Paddle/ComfyUI; unit suite CPU không tải model.
+- `core/application/` quản lý commands, queue, approval/revision và checkpoint; UI chỉ giao tiếp qua service/state/signals.
+- `core/infrastructure/` quản lý SQLite/file I/O/model registry/diagnostics; ảnh immutable nằm ở file, metadata ở SQLite.
+- `core/engines/` và `core/detectors/` triển khai `capabilities`, `healthcheck`, `submit`, `poll`, `cancel`, `fetch_result` theo [backend contract](docs/prd/engineering/backend-contracts.md). Mọi adapter trả patch đúng source crop size sau bỏ pad/inverse-resize; không trả final page để export trực tiếp.
+- `core/workflows/` chỉ lưu workflow API-format đã pin/allowlist. ComfyUI dùng instance local riêng do app quản lý; lưu prompt_id và reconcile history trước resubmit. Không gọi interrupt vào queue dùng chung.
 - Queue lưu request snapshot/fingerprint và attempt riêng. Candidate/composition/QC gắn hash/revision. Một attempt cuối không bị sửa thành attempt mới; late result cách ly.
 - Vùng overlap ghép thứ tự `(order_index,id)`; candidate inference từ original. Không tự thay bằng pipeline context lũy tiến.
 - Schema/manifest/registry và mã lỗi theo [contracts](docs/prd/engineering/backend-contracts.md) và [schema dữ liệu](docs/prd/engineering/data-schema.md). Thay đổi phải có compatibility/migration; schema mới hơn không downgrade tự động.
