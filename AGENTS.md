@@ -1,10 +1,10 @@
 # AGENTS.md — Manga Redraw Studio
 
-Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.1 ngày 03/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
+Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.2 ngày 03/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
 
 ## 1. Mục tiêu và phạm vi
 
-Xây dựng desktop tiếng Việt cho Windows portable bằng Python/PySide6; AI chạy local trên máy đích i7 thế hệ 14, RAM 64 GB, RTX 4060 Ti 16 GB. Tập trung clean/redraw Manga/Manhwa/Manhua, ưu tiên SFX tiếng Hàn và ảnh cuộn dài. OpenCV, LaMa và FLUX/ComfyUI nằm sau adapter; PNG là định dạng xuất v1.
+Xây dựng desktop tiếng Việt cho Windows portable bằng Python/PySide6; hỗ trợ nhiều cấu hình Windows; mở ảnh, chỉnh mask và Clean bằng CPU không cần GPU NVIDIA. AI chạy local; i7 thế hệ 14, RAM 64 GB, RTX 4060 Ti 16 GB là máy tham chiếu, không phải cấu hình bắt buộc. AI trên GPU AMD/Intel để sau v1. Tập trung clean/redraw Manga/Manhwa/Manhua, ưu tiên SFX tiếng Hàn và ảnh cuộn dài. OpenCV, LaMa và FLUX/ComfyUI nằm sau adapter; PNG là định dạng xuất v1.
 
 Không thêm dịch, typesetting, crawler, cloud, training model, PSD hoặc framework plugin vào v1 nếu không có yêu cầu mới. Chỉ tạo abstraction/module khi đang có nhu cầu thực. Giữ cách tổ chức sẵn có của repository nếu đáp ứng PRD; không viết lại toàn bộ vì khác sở thích cá nhân.
 

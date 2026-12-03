@@ -4,6 +4,8 @@
 
 **M0**: lõi ảnh an toàn + chỉnh mask thủ công + OpenCV, chạy đầu cuối. **M1**: thêm LaMa, nhận diện chữ Hàn, dự án và giao diện đủ dùng. **V1**: thêm adapter FLUX/ComfyUI, batch, QC và portable đã nghiệm thu. Những bước này là các gate phát triển, không đổi định nghĩa v1 để che việc thiếu FLUX hoặc batch. Nếu FLUX chưa qua kỹ thuật/giấy phép, chỉ được phát hành bản M1 có ghi giới hạn rõ.
 
+Windows v1 hướng tới nhiều cấu hình: mở ảnh, chỉnh mask và Clean bằng CPU không yêu cầu GPU NVIDIA; AI GPU ưu tiên NVIDIA. AI trên GPU AMD/Intel dành cho sau v1. Cấu hình tối thiểu và hiệu năng chưa được xác minh; công bố theo kiểm thử thực tế.
+
 | Trong v1 | Ngoài phạm vi v1 / dành cho sau |
 |---|---|
 | PNG/JPEG/WEBP tĩnh, thư mục, ZIP/CBZ chỉ chứa ảnh; ảnh dài | PDF, PSD nhiều lớp, ảnh động, camera RAW, TIFF/PNG 16-bit, CMYK |

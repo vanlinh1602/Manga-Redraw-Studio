@@ -2,7 +2,7 @@
 
 [Mục lục PRD](../../../PRD.md) · [Quy tắc quản lý tài liệu](../README.md)
 
-Máy đích là ràng buộc thiết kế, **không phải bằng chứng** model chạy vừa. G0 ghi đúng model GPU, driver, Windows build, CPU, dung lượng đĩa và runtime đã thử. Không cần mặc định yêu cầu nâng GPU; chỉ quyết định sau spike.
+Máy i7/RTX 4060 Ti là cấu hình tham chiếu, không phải cấu hình bắt buộc hay bằng chứng model chạy vừa. Cấu hình tối thiểu và hiệu năng trên các máy khác chỉ công bố sau kiểm thử thực tế. G0 ghi đúng model GPU, driver, Windows build, CPU, dung lượng đĩa và runtime đã thử. Không cần mặc định yêu cầu nâng GPU; chỉ quyết định sau spike.
 
 ## Preset FLUX để thử, không phải preset tối ưu
 

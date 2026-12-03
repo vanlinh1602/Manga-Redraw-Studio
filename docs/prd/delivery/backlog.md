@@ -34,9 +34,9 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 
 - Gate: G0. Status: planned. Owner: chưa giao.
 - Phụ thuộc: —.
-- Yêu cầu: NFR-004, NFR-012, NFR-014.
-- Nghiệm thu: AT-024, AT-030; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
-- Kết quả cần có: Inventory máy thật, tổ hợp Python/Qt/AI pin được và lockfile; ghi rõ phần chưa thử.
+- Yêu cầu: NFR-004, NFR-012, NFR-014, NFR-016.
+- Nghiệm thu: AT-024, AT-030, AT-031 theo phạm vi; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
+- Kết quả cần có: Inventory máy tham chiếu và cấu hình không NVIDIA khi có; tổ hợp Python/Qt/AI pin được và lockfile; ghi rõ phần chưa thử. Không suy cấu hình tối thiểu từ một máy.
 - Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
 
 <a id="task-002"></a>

@@ -2,6 +2,10 @@
 
 [Quản lý tài liệu](README.md) · [PRD](../../PRD.md)
 
+## 1.2 — 03/12/2026
+
+- Chủ sản phẩm chấp nhận hỗ trợ nhiều cấu hình Windows; CPU Clean không cần GPU NVIDIA, AI GPU AMD/Intel để sau v1. Thêm NFR-016 và AT-031; cấu hình tối thiểu chờ kiểm thử.
+
 ## 1.1 — 03/12/2026
 
 - Chia bản PRD 1.0 thành tài liệu theo nhóm chủ đề; PRD.md trở thành tổng quan và mục lục.

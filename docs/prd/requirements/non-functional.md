@@ -20,6 +20,8 @@
 | NFR-014 | Bắt buộc | Bản build dùng lockfile, manifest runtime và model; model/codec/driver thay đổi phải ghi nhận và rerun test bị ảnh hưởng | AT-024, AT-030 |
 | NFR-015 | Bắt buộc | Không publish log/data truyện vào Git; quota/retention minh bạch; export manifest tránh lộ đường dẫn tuyệt đối mặc định | AT-025, AT-029 |
 
+| NFR-016 | Bắt buộc | Trên cấu hình Windows được hỗ trợ không có GPU NVIDIA, mở ảnh, chỉnh mask và Clean OpenCV bằng CPU; AI không khả dụng không chặn các chức năng này | AT-031 |
+
 ## Tài liệu liên quan
 
 - [Yêu cầu chức năng](functional.md)

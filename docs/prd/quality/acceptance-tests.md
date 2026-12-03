@@ -37,6 +37,8 @@ Các test dưới đây là **đặc tả cần triển khai**, chưa tồn tạ
 | AT-029 | Cache vượt quota và đang có candidate/model được tham chiếu → chỉ dọn artifact unreferenced/không dùng sau kiểm tra, báo disk cần, không xóa source/export/model active | FR-027; NFR-015 / integration |
 | AT-030 | Chuẩn bị release với lockfile/SBOM/model manifest → mỗi thành phần có version/hash/nguồn/license/được dùng/phân phối; thành phần chưa rõ quyền bị loại khỏi gói và capability báo unavailable | NFR-011, NFR-014 / release review |
 
+| AT-031 | Trên Windows được hỗ trợ, không có GPU NVIDIA và runtime AI → mở ảnh, chỉnh và duyệt mask, Clean CPU rồi xuất PNG; AI báo unavailable, RAW LOCK và no overwrite vẫn được kiểm | NFR-016, FR-007, FR-028 / Windows integration |
+
 Ngoài bảng: kiểm dependency/import cho NFR-008 bằng test import core khi không có Qt/Torch/Paddle, contract tests dùng cùng fixture cho tất cả adapter. Không viết snapshot UI thay cho chứng minh pixel. Tests bảo vệ bất biến phải fail khi cố tình bỏ bước clip mask hoặc decode verification.
 
 ## Tài liệu liên quan

@@ -17,6 +17,7 @@
 | DEC-009 | PNG/no overwrite/run folder mới; PSD/ZIP export sau v1 | Phạm vi v1; thêm exporter không giảm pixel guard |
 | DEC-010 | Ưu tiên quality/safety gate trước batch/portable polish; không train model v1 | Kế hoạch khởi điểm; chỉ đổi khi số liệu holdout chứng minh cần |
 | DEC-011 | Chưa có bằng chứng triển khai/benchmark; mọi con số PERF/quality/ước lượng là mục tiêu | Chỉ đổi từng mục khi có report tái lập được |
+| DEC-013 | Hỗ trợ nhiều cấu hình Windows; mở ảnh, chỉnh mask và Clean CPU không cần NVIDIA; AI GPU AMD/Intel sau v1 | Chủ sản phẩm chấp nhận 03/12/2026; xem [ADR](../../adr/0001-windows-hardware-support.md) |
 | DEC-012 | Source raster không tự EXIF rotate; orientation khác 1 bị từ chối ở v1 | Khởi điểm an toàn; nếu thêm normalization phải công bố baseline policy mới |
 
 Quyết định chưa chốt nhưng có hướng xử lý: mã CPU/Windows/driver thật (inventory G0); runtime Python/dependency versions và lock tool (spike G0); checkpoint LaMa/detector/FLUX, quantization/workflow (benchmark + license G0/G3); ngưỡng quality (chủ sản phẩm chốt trước holdout G2); quyền phát hành code/model và mục đích sử dụng (release owner trước packaging); tile sizes và memory limits tối ưu (đo G0/G4). Không chờ các việc này để viết/test core RAW LOCK và OpenCV.
