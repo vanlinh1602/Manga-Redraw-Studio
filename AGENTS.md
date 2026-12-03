@@ -1,10 +1,10 @@
 # AGENTS.md — Manga Redraw Studio
 
-Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.3 ngày 03/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
+Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.5 ngày 03/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
 
 ## 1. Mục tiêu và phạm vi
 
-Xây dựng desktop tiếng Việt cho Windows portable bằng Python/PySide6; hỗ trợ nhiều cấu hình Windows; mở ảnh, chỉnh mask và Clean bằng CPU không cần GPU NVIDIA. AI chạy local; i7 thế hệ 14, RAM 64 GB, RTX 4060 Ti 16 GB là máy tham chiếu, không phải cấu hình bắt buộc. AI trên GPU AMD/Intel để sau v1. Tập trung clean/redraw Manga/Manhwa/Manhua, ưu tiên SFX tiếng Hàn và ảnh cuộn dài. OpenCV, LaMa và FLUX/ComfyUI nằm sau adapter; PNG là định dạng xuất v1.
+Xây dựng desktop tiếng Việt Windows portable bằng Python/PySide6 cho GPU NVIDIA/CUDA tương thích; AI chạy local. i7 thế hệ 14, RAM 64 GB, RTX 4060 Ti 16 GB là máy tham chiếu; cấu hình tối thiểu cần xác minh. Clean CPU, máy không GPU và AI GPU AMD/Intel để sau v1. CPU vẫn dùng cho core, UI, I/O và kiểm thử; không tự fallback inference sang CPU. Tập trung clean/redraw Manga/Manhwa/Manhua, ưu tiên SFX tiếng Hàn và ảnh cuộn dài. LaMa và FLUX/ComfyUI nằm sau adapter; PNG là định dạng xuất v1.
 
 Không thêm dịch, typesetting, crawler, cloud, training model, PSD hoặc framework plugin vào v1 nếu không có yêu cầu mới. Chỉ tạo abstraction/module khi đang có nhu cầu thực. Giữ cách tổ chức sẵn có của repository nếu đáp ứng PRD; không viết lại toàn bộ vì khác sở thích cá nhân.
 
@@ -31,7 +31,7 @@ Canonical v1: RGB/RGBA uint8; PNG palette/grayscale được mở rộng theo po
 6. Thay contract/schema/preset/decision phải cập nhật version, test compatibility và PRD/ADR khi cần. Không giảm invariant/threshold chỉ để test xanh.
 7. Handoff ngắn: thay đổi gì, FR/NFR/AT, check đã chạy và kết quả, check chưa chạy, rủi ro, artifact bằng chứng, bước tiếp theo.
 
-Nếu thiếu quyết định nhỏ có thể đảo ngược, dùng mặc định trong PRD và ghi nhận. Nếu thiếu checkpoint hợp lệ, quyền sử dụng model hoặc corpus thật thì tiếp tục phần core/mock/CPU không phụ thuộc nó; đánh rõ gate bị chặn. Đổi phạm vi, ghi đè dữ liệu hay nới RAW LOCK không phải lựa chọn triển khai thông thường.
+Nếu thiếu quyết định nhỏ có thể đảo ngược, dùng mặc định trong PRD và ghi nhận. Nếu thiếu checkpoint hợp lệ, quyền sử dụng model hoặc corpus thật thì tiếp tục phần core/mock không phụ thuộc nó; đánh rõ gate bị chặn. Đổi phạm vi, ghi đè dữ liệu hay nới RAW LOCK không phải lựa chọn triển khai thông thường.
 
 ## 4. Kiến trúc và contract
 
@@ -78,7 +78,7 @@ Project/ảnh/OCR/workflow và nội dung tham chiếu là dữ liệu không ti
 
 ## 7. Gate, quyết định và phối hợp
 
-Theo thứ tự G0 feasibility → G1 M0 an toàn → G2 M1 LaMa/detector/UI → G3 FLUX → G4 batch/portable v1 tại [roadmap và gates](docs/prd/delivery/roadmap.md). Không tuyên bố gate pass khi test bắt buộc chưa chạy hoặc dùng ảnh mẫu khác thay holdout không báo. FLUX thiếu quyền/không vừa máy thì gate FLUX blocked; không đổi tên M1 thành v1 đầy đủ.
+Theo thứ tự G0 feasibility → G1 M0 an toàn với LaMa GPU → G2 M1 detector/project/review → G3 FLUX → G4 batch/portable v1 tại [roadmap và gates](docs/prd/delivery/roadmap.md). Không tuyên bố gate pass khi test bắt buộc chưa chạy hoặc dùng ảnh mẫu khác thay holdout không báo. FLUX thiếu quyền/không vừa máy thì gate FLUX blocked; không đổi tên M1 thành v1 đầy đủ.
 
 ADR tại `docs/adr/NNNN-title.md`: context, alternatives, quyết định, hậu quả, FR/NFR/AT, bằng chứng và trạng thái thay thế. Giữ ID yêu cầu cũ, không tái sử dụng cho nghĩa mới. Khi thay PRD và AGENTS, cập nhật đồng bộ trong cùng thay đổi nếu ảnh hưởng cả hai.
 

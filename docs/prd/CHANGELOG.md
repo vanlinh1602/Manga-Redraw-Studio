@@ -2,6 +2,14 @@
 
 [Quản lý tài liệu](README.md) · [PRD](../../PRD.md)
 
+## 1.5 — 03/12/2026
+
+- Chủ sản phẩm chuyển các giai đoạn G0–G4 sang Windows NVIDIA GPU; Clean CPU và máy không GPU hoãn sau v1. ADR-0003 thay ADR-0001; FR-007/NFR-016 và AT-007/031 được giữ lịch sử và hoãn, thêm NFR-017/AT-032. G1 cần LaMa GPU; không thay RAW LOCK hoặc ngưỡng QC.
+
+## 1.4 — 03/12/2026
+
+- Chủ sản phẩm xác nhận tám thư mục corpus là tám chương độc lập và chấp nhận ngưỡng chất lượng trước holdout theo ADR-0002. Chưa có kết quả holdout hoặc gate pass.
+
 ## 1.3 — 03/12/2026
 
 - Chủ sản phẩm yêu cầu cấu trúc repository theo hình tham chiếu; giữ ranh giới lõi ảnh và backend, không thay layout portable hay contract.

@@ -16,5 +16,5 @@ Thành công v1 khi người dùng xử lý được một chương truyện t�
 | Kích thước PNG | Bằng W × H của baseline, không thêm viền/crop toàn trang | Bắt buộc, chưa kiểm thử |
 | An toàn dữ liệu | 0 ghi đè source; 0 ghi đè output cũ; lỗi không làm mất bản hợp lệ trước đó | Bắt buộc, chưa kiểm thử |
 | Hoạt động local | Không request ngoài loopback trong phiên offline có đủ model | Bắt buộc, chưa kiểm thử |
-| Chất lượng redraw | Theo rubric và bộ holdout tại [đánh giá Korean SFX](../quality/korean-sfx.md); ngưỡng G2 phải chốt trước chạy đánh giá | Chưa có số liệu |
+| Chất lượng redraw | Theo rubric và bộ holdout tại [đánh giá Korean SFX](../quality/korean-sfx.md); ngưỡng đã được chốt trước chạy đánh giá | Chưa có số liệu |
 | Hiệu năng và độ ổn định | Theo PERF-01…PERF-07 tại [kế hoạch benchmark](../quality/performance.md) | Mục tiêu chưa benchmark |

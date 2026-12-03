@@ -4,7 +4,7 @@
 
 ## Lựa chọn triển khai
 
-Python 3.11 x64 là baseline **đề xuất**, chỉ khóa phiên bản sau spike dependency G0; Python 3.12 là phương án thay thế nếu tổ hợp thư viện yêu cầu. PySide6 cho desktop, NumPy/Pillow cho raster, OpenCV cho clean nhẹ, PyTorch/CUDA cho LaMa khi phù hợp, ComfyUI riêng cho FLUX. PaddleOCR/Comic Text Detector là **ứng viên** detector, không là bảo đảm sẵn có hay tốt với Korean SFX. SQLite cho metadata/checkpoint; ảnh lớn ở file lossless, không nhét tất cả vào BLOB.
+Python 3.11 x64 là baseline **đề xuất**, chỉ khóa phiên bản sau spike dependency G0; Python 3.12 là phương án thay thế nếu tổ hợp thư viện yêu cầu. PySide6 cho desktop, NumPy/Pillow cho raster, PyTorch/CUDA cho LaMa, ComfyUI riêng cho FLUX. Clean OpenCV CPU hoãn sau v1. PaddleOCR/Comic Text Detector là **ứng viên** detector, không là bảo đảm sẵn có hay tốt với Korean SFX. SQLite cho metadata/checkpoint; ảnh lớn ở file lossless, không nhét tất cả vào BLOB.
 
 Ba cách được cân nhắc: nhúng mọi model vào process UI giảm IPC nhưng crash/OOM ảnh hưởng UI; viết toàn bộ backend inference riêng tăng công bảo trì; app PySide6 + core độc lập + adapter/worker process tận dụng backend local có sẵn. Chọn cách thứ ba làm mặc định của đặc tả để bảo vệ dữ liệu và thay model được. Đây là quyết định tài liệu, không tuyên bố người dùng đã chọn từng chi tiết thư viện.
 
@@ -15,13 +15,11 @@ flowchart TD
     APP --> STORE[Project store: SQLite + immutable files]
     APP --> QUEUE[Scheduler + checkpoint + GPU lease]
     QUEUE --> DET[Detector worker adapter]
-    QUEUE --> CV[OpenCV CPU adapter]
     QUEUE --> LAMA[LaMa worker adapter]
     QUEUE --> COMFY[ComfyUI local adapter]
     COMFY --> FLUX[FLUX workflow, pinned nodes/models]
     DET --> STORE
-    CV --> CAND[Candidate patch artifacts]
-    LAMA --> CAND
+    LAMA --> CAND[Candidate patch artifacts]
     FLUX --> CAND
     CAND --> CORE
     CORE --> QC[QC + review]
@@ -40,7 +38,7 @@ install.bat                 # sẽ chuẩn bị môi trường khi được tri�
 core/
   app.py                    # điểm vào ứng dụng
   ui/                       # giao diện PySide6
-  engines/                  # adapter OpenCV, LaMa và ComfyUI
+  engines/                  # adapter LaMa và ComfyUI; OpenCV CPU hoãn sau v1
   detectors/                # adapter detector
   workflows/                # workflow API-format đã pin và allowlist
   domain/                   # IDs, states và contracts khi triển khai

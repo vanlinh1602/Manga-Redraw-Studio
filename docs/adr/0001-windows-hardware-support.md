@@ -1,6 +1,6 @@
 # ADR-0001 — Hỗ trợ nhiều cấu hình Windows
 
-- Status: accepted.
+- Status: superseded bởi [ADR-0003](0003-nvidia-gpu-first.md).
 - Ngày: 03/12/2026.
 - Người quyết định: chủ sản phẩm.
 - Liên quan: DEC-013, FR-007, FR-028, NFR-016, AT-031.

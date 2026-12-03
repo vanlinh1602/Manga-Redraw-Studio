@@ -12,7 +12,7 @@ Chia tập tuning và holdout theo **chương/đầu truyện**, tối thiểu 3
 
 Detector đo region recall/precision trên SFX Hàn với matching polygon IoU ≥0,5, matching một-một; báo riêng trường hợp chữ cách điệu và nhỏ. Ground truth nhóm chữ phải thống nhất trước chạy. Coverage mask và false positive trên nét vẽ báo riêng; OCR nhận ra chuỗi chữ không bảo đảm mask đủ viền/bóng.
 
-Mục tiêu đề xuất để chốt trước G2: recall ≥85%, precision ≥70% trên holdout; dùng như gợi ý hỗ trợ, không thay duyệt mask. Nếu chưa đạt, detector gắn nhãn experimental, vẫn cho clean thủ công ở M1; chưa được tuyên bố đã đạt phần nhận diện của v1.
+Ngưỡng được chủ sản phẩm chốt trước holdout: recall ≥85%, precision ≥70% trên holdout theo [ADR-0002](../../adr/0002-korean-sfx-quality-thresholds.md); dùng như gợi ý hỗ trợ, không thay duyệt mask. Nếu chưa đạt, detector gắn nhãn experimental, vẫn cho clean thủ công ở M1; chưa được tuyên bố đã đạt phần nhận diện của v1.
 
 Rubric mỗi region sau inpaint, xem 100% và trong ngữ cảnh:
 
@@ -23,9 +23,9 @@ Rubric mỗi region sau inpaint, xem 100% và trong ngữ cảnh:
 | 2 | Dùng được sau chỉnh tay nhỏ, không sai giải phẫu/nét chính |
 | 3 | Có thể chấp nhận để xuất, không cần chỉnh thêm theo người review |
 
-Mục tiêu đề xuất G2/G3: ≥80% vùng holdout đạt điểm ≥2 với tối đa 4 candidate/vùng; báo riêng điểm candidate đầu và best-of-4, thời gian người sửa, từng backend và từng nhóm khó. Mọi candidate điểm 0 phải bị reject; **100% vùng mặt/tay/tóc rủi ro và vùng FLUX phải được người dùng duyệt**, kể cả điểm tự động cao. Khi có hai người review thì lưu bất đồng; nếu chỉ một chủ sản phẩm, ghi rõ reviewer_count=1.
+Ngưỡng G2/G3 đã chốt: ≥80% vùng holdout đạt điểm ≥2 với tối đa 4 candidate/vùng; báo riêng điểm candidate đầu và best-of-4, thời gian người sửa, từng backend và từng nhóm khó. Mọi candidate điểm 0 phải bị reject; **100% vùng mặt/tay/tóc rủi ro và vùng FLUX phải được người dùng duyệt**, kể cả điểm tự động cao. Khi có hai người review thì lưu bất đồng; nếu chỉ một chủ sản phẩm, ghi rõ reviewer_count=1.
 
-PSNR/SSIM trên ảnh tổng hợp có ground truth chỉ là phụ trợ, không chứng minh phục hồi đúng nét thật ở ảnh bị che. OCR chữ sót là cảnh báo có false negative/positive; RAW LOCK pass không đồng nghĩa chất lượng vẽ pass. Các ngưỡng phần này là **đề xuất chưa được nghiệm thu**; chủ sản phẩm ghi quyết định tại G0 trước holdout, thay ngưỡng sau chạy phải lưu cả kết quả ngưỡng cũ.
+PSNR/SSIM trên ảnh tổng hợp có ground truth chỉ là phụ trợ, không chứng minh phục hồi đúng nét thật ở ảnh bị che. OCR chữ sót là cảnh báo có false negative/positive; RAW LOCK pass không đồng nghĩa chất lượng vẽ pass. Chủ sản phẩm chốt ngưỡng ngày 03/12/2026 trước holdout; thay ngưỡng sau chạy phải lưu cả kết quả ngưỡng cũ. Đánh giá theo ngưỡng này chưa chạy.
 
 ## Tài liệu liên quan
 

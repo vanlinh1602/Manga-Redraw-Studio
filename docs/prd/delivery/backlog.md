@@ -13,12 +13,12 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 | [TASK-001](#task-001) | G0 | Kiểm kê máy Windows, driver và runtime | — | in_progress |
 | [TASK-002](#task-002) | G0 | Chuẩn bị corpus và quyền sử dụng | TASK-001 | blocked |
 | [TASK-003](#task-003) | G0 | Spike model và backend trên máy đích | TASK-001 | blocked |
-| [TASK-004](#task-004) | G1 | Baseline immutable và import ảnh an toàn | TASK-001 | planned |
-| [TASK-005](#task-005) | G1 | Mask revision, approval và editor tối thiểu | TASK-004 | planned |
-| [TASK-006](#task-006) | G1 | Crop compositor và pixel guard | TASK-004, TASK-005 | planned |
-| [TASK-007](#task-007) | G1 | OpenCV và export PNG create-new | TASK-006 | planned |
+| [TASK-004](#task-004) | G1 | Baseline immutable và import ảnh an toàn | TASK-001 | in_progress |
+| [TASK-005](#task-005) | G1 | Mask revision, approval và editor tối thiểu | TASK-004 | in_progress |
+| [TASK-006](#task-006) | G1 | Crop compositor và pixel guard | TASK-004, TASK-005 | in_progress |
+| [TASK-007](#task-007) | G1 | Export PNG create-new; OpenCV CPU hoãn | TASK-006 | in_progress |
 | [TASK-008](#task-008) | G2 | Project store, migration và stale result | TASK-004, TASK-005 | planned |
-| [TASK-009](#task-009) | G2 | LaMa adapter và model registry | TASK-003, TASK-006 | planned |
+| [TASK-009](#task-009) | G1 | LaMa GPU adapter và model registry | TASK-003, TASK-006 | in_progress |
 | [TASK-010](#task-010) | G2 | Detector Hàn và mask proposals | TASK-002, TASK-005 | planned |
 | [TASK-011](#task-011) | G2 | UI review, candidate, chế độ và QC | TASK-008, TASK-009, TASK-010 | planned |
 | [TASK-012](#task-012) | G3 | ComfyUI managed instance và FLUX adapter | TASK-003, TASK-008, TASK-009 | planned |
@@ -34,10 +34,10 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 
 - Gate: G0. Status: in_progress. Owner: Codex, phiên 03/12/2026.
 - Phụ thuộc: —.
-- Yêu cầu: NFR-004, NFR-012, NFR-014, NFR-016.
-- Nghiệm thu: AT-024, AT-030, AT-031 theo phạm vi; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
-- Kết quả cần có: Inventory máy tham chiếu và cấu hình không NVIDIA khi có; tổ hợp Python/Qt/AI pin được và lockfile; ghi rõ phần chưa thử. Không suy cấu hình tối thiểu từ một máy.
-- Bằng chứng: [khảo sát Windows và runtime thử](../../benchmarks/2026-12-03-g0-initial/report.md); runtime portable, lockfile và máy không NVIDIA chưa xác minh.
+- Yêu cầu: NFR-004, NFR-012, NFR-014, NFR-017.
+- Nghiệm thu: AT-024, AT-030, AT-032 theo phạm vi; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
+- Kết quả cần có: Inventory Windows/NVIDIA và driver; tổ hợp Python/Qt/AI pin được và lockfile; ghi rõ phần chưa thử. Không suy cấu hình tối thiểu từ một máy.
+- Bằng chứng: [khảo sát Windows và runtime thử](../../benchmarks/2026-12-03-g0-initial/report.md); runtime portable và lockfile hoàn chỉnh chưa xác minh. AT-031 hoãn sau v1.
 
 <a id="task-002"></a>
 
@@ -48,7 +48,7 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 - Yêu cầu: FR-004, FR-017, NFR-011.
 - Nghiệm thu: AT-004, AT-027, AT-030; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Manifest/hash, chia tuning/holdout, nhãn/reference mask; chốt ngưỡng trước đánh giá.
-- Bằng chứng: [manifest 39 ảnh](../../benchmarks/2026-12-03-g0-initial/corpus-manifest.json); cần xác nhận phân chương, đủ 100 vùng SFX, phân tập, nhãn/reference mask và quyết định ngưỡng.
+- Bằng chứng: [manifest 39 ảnh](../../benchmarks/2026-12-03-g0-initial/corpus-manifest.json); chủ sản phẩm xác nhận 8 thư mục là 8 chương độc lập và [chốt ngưỡng QC](../../adr/0002-korean-sfx-quality-thresholds.md). [Phân tập chương dự kiến](../../benchmarks/2026-12-03-g0-opencv-current/chapter-split.json) chưa khóa; còn thiếu đủ 100 vùng SFX, nhãn/reference mask và xác nhận độ phủ.
 
 <a id="task-003"></a>
 
@@ -56,54 +56,54 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 
 - Gate: G0. Status: blocked. Owner: Codex phối hợp chủ sản phẩm.
 - Phụ thuộc: TASK-001.
-- Yêu cầu: FR-007, FR-008, FR-009, FR-022, FR-028.
-- Nghiệm thu: AT-007, AT-008, AT-009, AT-018; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
+- Yêu cầu: FR-008, FR-009, FR-022, FR-028.
+- Nghiệm thu: AT-008, AT-009, AT-018; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Báo 5 crop/backend, VRAM/RAM/timing/lỗi, model/workflow hashes và license ledger; không thay bằng mock.
-- Bằng chứng: [spike OpenCV, Big LaMa và FLUX/VAE đã hash](../../benchmarks/2026-12-03-g0-initial/report.md); chưa smoke model thật; FLUX còn cần encoder, runtime và workflow; các backend cần mẫu thực đủ điều kiện.
+- Bằng chứng: [kiểm kê model](../../benchmarks/2026-12-03-g0-initial/report.md), [OpenCV CPU](../../benchmarks/2026-12-03-g0-opencv-current/report.md), [Big LaMa CPU](../../benchmarks/2026-12-03-lama-cpu-spike/report.md) và [Big LaMa CUDA 5 crop](../../benchmarks/2026-12-03-lama-cuda-crops/report.md). FLUX chưa smoke và còn cần encoder, runtime, workflow; các backend cần benchmark mẫu SFX đủ điều kiện.
 
 <a id="task-004"></a>
 
 ## TASK-004 — Baseline immutable và import ảnh an toàn
 
-- Gate: G1. Status: planned. Owner: chưa giao.
+- Gate: G1. Status: in_progress. Owner: chưa giao.
 - Phụ thuộc: TASK-001.
 - Yêu cầu: FR-001, FR-003, NFR-009, NFR-012.
 - Nghiệm thu: AT-001, AT-002; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Import valid/invalid, source và canonical baseline có hash, mode policy và cap được kiểm.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Bằng chứng: [Báo cáo lõi G1](../../benchmarks/2026-12-03-g1-core/report.md) và [project store thử nghiệm](../../benchmarks/2026-12-03-g1-core/project-store-report.md); chưa đủ bằng chứng nghiệm thu.
 
 <a id="task-005"></a>
 
 ## TASK-005 — Mask revision, approval và editor tối thiểu
 
-- Gate: G1. Status: planned. Owner: chưa giao.
+- Gate: G1. Status: in_progress. Owner: chưa giao.
 - Phụ thuộc: TASK-004.
 - Yêu cầu: FR-005, FR-006.
 - Nghiệm thu: AT-005, AT-006; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Vẽ/xóa/undo, tọa độ gốc; sửa mask thu hồi approval/candidate phụ thuộc.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Bằng chứng: [Báo cáo lõi G1](../../benchmarks/2026-12-03-g1-core/report.md) và [project store thử nghiệm](../../benchmarks/2026-12-03-g1-core/project-store-report.md); chưa đủ bằng chứng nghiệm thu.
 
 <a id="task-006"></a>
 
 ## TASK-006 — Crop compositor và pixel guard
 
-- Gate: G1. Status: planned. Owner: chưa giao.
+- Gate: G1. Status: in_progress. Owner: chưa giao.
 - Phụ thuộc: TASK-004, TASK-005.
 - Yêu cầu: FR-010, FR-011, FR-016, NFR-001.
 - Nghiệm thu: AT-010, AT-011, AT-012; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Test biên/tile/overlap/alpha, mask rỗng và 1 pixel; backend giả đổi mọi pixel vẫn không vượt A.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Bằng chứng: [Báo cáo lõi G1](../../benchmarks/2026-12-03-g1-core/report.md) và [project store thử nghiệm](../../benchmarks/2026-12-03-g1-core/project-store-report.md); chưa đủ bằng chứng nghiệm thu.
 
 <a id="task-007"></a>
 
-## TASK-007 — OpenCV và export PNG create-new
+## TASK-007 — Export PNG create-new và OpenCV lịch sử
 
-- Gate: G1. Status: planned. Owner: chưa giao.
+- Gate: G1. Status: in_progress. Owner: chưa giao.
 - Phụ thuộc: TASK-006.
-- Yêu cầu: FR-007, FR-019, NFR-002.
-- Nghiệm thu: AT-007, AT-021, AT-023; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
-- Kết quả cần có: Luồng đầu cuối mask thủ công→OpenCV→PNG, decode hậu kiểm; race/collision/disk-full không overwrite.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Yêu cầu: FR-019, NFR-002; FR-007 được hoãn sau v1.
+- Nghiệm thu: AT-021, AT-023, AT-032; AT-007 hoãn sau v1.
+- Kết quả cần có: Luồng đầu cuối mask thủ công→LaMa GPU→PNG, decode hậu kiểm; race/collision/disk-full không overwrite. Phần OpenCV CPU cũ được bảo lưu, không thuộc gate.
+- Bằng chứng: [Báo cáo lõi G1](../../benchmarks/2026-12-03-g1-core/report.md) và [project store thử nghiệm](../../benchmarks/2026-12-03-g1-core/project-store-report.md); chưa đủ bằng chứng nghiệm thu.
 
 <a id="task-008"></a>
 
@@ -118,14 +118,14 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 
 <a id="task-009"></a>
 
-## TASK-009 — LaMa adapter và model registry
+## TASK-009 — LaMa GPU adapter và model registry
 
-- Gate: G2. Status: planned. Owner: chưa giao.
+- Gate: G1. Status: in_progress. Owner: Codex.
 - Phụ thuộc: TASK-003, TASK-006.
 - Yêu cầu: FR-008, FR-022, FR-028.
-- Nghiệm thu: AT-008, AT-018; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
-- Kết quả cần có: Checkpoint pin/license/hash, contract tests + smoke thật, output và provenance đúng.
-- Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
+- Nghiệm thu: AT-008, AT-018, AT-032; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
+- Kết quả cần có: Checkpoint pin/license/hash, GPU device rõ, contract tests + smoke thật, output và provenance đúng; nối UI, duyệt và export.
+- Bằng chứng: [spike LaMa CUDA](../../benchmarks/2026-12-03-lama-cuda-crops/report.md), chưa có adapter/UI hay acceptance; không coi spike là done.
 
 <a id="task-010"></a>
 
@@ -210,11 +210,11 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 
 - Gate: G4. Status: planned. Owner: chưa giao.
 - Phụ thuộc: TASK-013, TASK-014, TASK-015, TASK-016.
-- Yêu cầu: FR-001…FR-028; NFR-001…NFR-015.
-- Nghiệm thu: AT-001…AT-030; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
+- Yêu cầu: FR-001…FR-028 trừ FR-007 hoãn; NFR-001…NFR-017 trừ NFR-016 hoãn.
+- Nghiệm thu: AT-001…AT-032 trừ AT-007/031 hoãn; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Đủ bằng chứng test/quality/PERF/license; gate pass hoặc blocked có lý do, không gắn nhãn v1 khi còn thiếu bắt buộc.
 - Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
 
 ## Phạm vi chưa đưa vào backlog v1
 
-PSD/ZIP export, dịch/typesetting/crawler, train model, multi-GPU/cloud hoặc marketplace plugin cần yêu cầu mới. Ghi ý tưởng thành đề xuất riêng thay vì tạo task planned và ngầm mở rộng v1.
+Clean OpenCV CPU, máy không GPU/NVIDIA, AI GPU AMD/Intel, PSD/ZIP export, dịch/typesetting/crawler, train model, multi-GPU/cloud hoặc marketplace plugin để sau v1. Ghi ý tưởng thành đề xuất riêng thay vì tạo task planned và ngầm mở rộng v1.

@@ -21,7 +21,7 @@ Không copy toàn bộ một đặc tả sang file khác. File nguồn định n
 ## Quy trình thay đổi
 
 1. Xác định yêu cầu/decision bị ảnh hưởng và đọc file nguồn, caller, contract, tests liên quan.
-2. Sửa định nghĩa ở file sở hữu chủ đề. Yêu cầu mới dùng ID tiếp theo: FR-029, NFR-016, AT-031, PERF-08, RISK-11 hoặc DEC-013; kiểm lại ID mới nhất trước khi cấp.
+2. Sửa định nghĩa ở file sở hữu chủ đề. Yêu cầu mới dùng ID tiếp theo: FR-029, NFR-018, AT-033, PERF-08, RISK-11 hoặc DEC-015; kiểm lại ID mới nhất trước khi cấp.
 3. Cập nhật test/traceability/backlog và liên kết chéo. Nếu bỏ yêu cầu, giữ ID với trạng thái deprecated và lý do, không tái sử dụng.
 4. Thay contract/schema/hành vi tương thích hoặc quyết định có tác động lớn: thêm ADR, ghi version/migration, cập nhật quyết định hiện hành.
 5. Thay scope, gate hoặc threshold: ghi ai chấp nhận, ngày và tác động. Không hạ tiêu chuẩn sau benchmark mà che kết quả theo ngưỡng cũ.

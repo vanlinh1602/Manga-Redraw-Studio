@@ -1,13 +1,15 @@
 # Provenance model thử G0
 
-## Big LaMa — đã tải, chưa chạy
+## Big LaMa — kiểm kê ban đầu và theo dõi
+
+Tại thời điểm kiểm kê ban đầu model chưa chạy. Sau đó đã chạy [smoke CPU tổng hợp](../2026-12-03-lama-cpu-spike/report.md) và [5 crop CUDA](../2026-12-03-lama-cuda-crops/report.md); chưa phải adapter ứng dụng hoặc acceptance.
 
 - Checkpoint Places2 Big LaMa gốc, **không** tự nhận là checkpoint manga chuyên biệt. Chủ dự án xác nhận mục đích phi thương mại.
 - [Hướng dẫn LaMa upstream](https://github.com/advimman/lama#inference) dẫn tới [archive Big LaMa](https://huggingface.co/smartywu/big-lama). Trang model công bố nhãn Apache-2.0; cần hoàn tất kiểm tra quyền weights/dữ liệu và nghĩa vụ riêng trước phân phối. Chưa đánh dấu license phân phối đã duyệt.
 - Revision Hugging Face: `05cb2be7f8dbe6ca7c6e78f4fc827a4b2baaa4a9`; archive `big-lama.zip`, 381.428.720 byte. Metadata LFS SHA-256 và hash file đã tải đều là `f1b358ca24093b93a106183b98a3dea6e8ed09f3b43ea7251eb2c81e7b4575f6`.
 - File cục bộ: `models/big-lama-05cb2be7.zip` và `models/lama-05cb2be7/big-lama/`. Config SHA-256 `4fdeed49926e13b101c4dd9e193acec9e58677dfdb4ba49dd6a3a8927964e2a7`; `models/best.ckpt` SHA-256 `fccb7adffd53ec0974ee5503c3731c2c2f1e7e07856fd9228cdcc0b46fd5d423`.
 - Kiểm archive: đúng hai file dự kiến và các thư mục tương ứng, giải nén trong thư mục dự án; chưa thực thi config hoặc deserialize checkpoint. File checkpoint có thể chứa pickle: chỉ load sau khi xử lý trust boundary và chuẩn bị runtime phù hợp. Model không được đưa vào Git.
-- Runtime/adapter, device/precision, chất lượng và AT-008: `not_run`. Hash khớp chỉ xác minh file tải khớp metadata nguồn, không chứng minh model an toàn hay chạy được.
+- Tại thời điểm kiểm kê ban đầu runtime/adapter, device/precision, chất lượng và AT-008 đều `not_run`. Xem báo cáo smoke tiếp theo; chất lượng và AT-008 vẫn `not_run`. Hash khớp không tự chứng minh model an toàn.
 
 ## FLUX.1 Fill [dev] — đã có hai file, chưa chạy
 

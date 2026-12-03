@@ -10,7 +10,7 @@ Job: `queued → running → succeeded | failed | cancelled | interrupted`. `can
 
 Batch pause = dừng nhận vùng mới sau checkpoint hiện tại; UI ghi “đang chờ vùng hiện tại xong”. Cancel cố gắng dừng job hiện tại theo capability, không xóa kết quả đã commit. Với batch có vùng chưa duyệt mask, đánh `needs_review`, không tự sinh ảnh tại vùng đó. Xuất batch mặc định chỉ trang ready; có thể chọn “xuất các trang đã duyệt” nhưng báo rõ danh sách còn lại, không gọi toàn run đã hoàn tất.
 
-Scheduler có một GPU lease toàn app, một worker inference nặng cùng lúc; OCR GPU cũng phải xin lease. CPU OpenCV/thumbnail có concurrency hữu hạn và memory budget. Không cho hai app mở cùng project để ghi; project lock chứa PID/instance và quy trình kiểm tra stale lock, không xóa lock chỉ vì nó tồn tại.
+Scheduler có một GPU lease toàn app, một worker inference nặng cùng lúc; OCR GPU cũng phải xin lease. CPU thumbnail và xử lý phụ trợ có concurrency hữu hạn và memory budget; Clean OpenCV CPU hoãn sau v1. Không cho hai app mở cùng project để ghi; project lock chứa PID/instance và quy trình kiểm tra stale lock, không xóa lock chỉ vì nó tồn tại.
 
 Mỗi submit có `request_fingerprint = hash(source, mask revision/hash, crop plan, backend/model/workflow versions, resolved params, seed)`, và attempt_id riêng. Request mới chọn random seed phải resolve thành số trước fingerprint. Retry network ưu tiên reconcile handle/history. Một candidate chỉ ingest một lần theo attempt/backend_job_id. Đủ job succeeded chưa có nghĩa page accepted hoặc export succeeded.
 

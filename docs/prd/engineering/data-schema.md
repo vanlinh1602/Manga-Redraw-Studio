@@ -23,6 +23,12 @@ SQLite là nguồn sự thật metadata; `schema_version=1` ở bảng `meta`. I
 
 `settings_json` lưu các lựa chọn UI/preset mặc định, không lưu token. Binary mask là quyền ghi; polygon detector chỉ là annotation, không dùng làm authority lúc export. Một region có nhiều mask revision/candidate nhưng composition chỉ chọn một candidate tại một revision cụ thể.
 
+## Store thử nghiệm M0
+
+Store thử nghiệm dùng các bảng `m0_attempts`, `m0_candidates`, `m0_compositions` và marker `m0_store_version=2`. Đây là tập con nội bộ, chưa phải schema project v1 đầy đủ và chưa có migration. Phiên bản này từ chối marker khác, kể cả marker 1, mà không tự đổi dữ liệu; cần backup và migration được kiểm thử trước khi hỗ trợ chuyển đổi.
+
+Store chỉ cho duyệt composition trang có đúng một region. Trang nhiều region cần composition và review toàn trang. Chưa có provenance backend hoặc recovery đầy đủ; không xem store này là bằng chứng nghiệm thu G1/G2.
+
 ## Ví dụ request snapshot
 
 ```json

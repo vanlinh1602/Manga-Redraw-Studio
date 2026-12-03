@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 from concurrent.futures import Future
 import numpy as np
 from core.application.clean_session import CleanSession, StaleResult
@@ -6,7 +6,9 @@ from core.application.clean_worker import CleanWorker
 
 class DeferredExecutor:
     def __init__(self): self.future = Future()
-    def submit(self, fn, *args): return self.future
+    def submit(self, fn, *args):
+        self.args = args
+        return self.future
 
 class CleanWorkerTests(unittest.TestCase):
     def setUp(self):
@@ -29,5 +31,13 @@ class CleanWorkerTests(unittest.TestCase):
         self.worker.cancel(job)
         with self.assertRaises(StaleResult): self.worker.collect(self.session, job)
         self.assertIsNone(self.session.candidate)
+
+    def test_worker_input_is_an_independent_request_snapshot(self):
+        job = self.worker.submit(self.session)
+        job.request.image[:] = 90
+        job.request.mask[:] = 0
+        image, mask = self.executor.args
+        self.assertTrue((image == 0).all())
+        self.assertEqual(mask[1,1], 255)
 
 if __name__ == '__main__': unittest.main()

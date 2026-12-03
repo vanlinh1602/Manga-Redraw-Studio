@@ -1,0 +1,27 @@
+{
+  "status": "smoke_only",
+  "checkpoint_sha256": "fccb7adffd53ec0974ee5503c3731c2c2f1e7e07856fd9228cdcc0b46fd5d423",
+  "config_sha256": "4fdeed49926e13b101c4dd9e193acec9e58677dfdb4ba49dd6a3a8927964e2a7",
+  "upstream_commit": "786f5936b27fb3dacd2b1ad799e4de968ea697e7",
+  "torch": "2.7.1+cu126",
+  "device": "NVIDIA GeForce RTX 4060 Ti",
+  "precision": "float32",
+  "input_shape": [
+    1,
+    3,
+    128,
+    128
+  ],
+  "mask": "synthetic 32x32 rectangle",
+  "threads": 4,
+  "load_ms": 1011.742,
+  "one_cold_inference_ms": 560.247,
+  "generator_state_keys": 989,
+  "output_sha256": "f6c41185ae383eeba2e971c55b8cce56ba6078ae02bf38c60c1500190180157f",
+  "finite": true,
+  "sanitized_checkpoint_sha256": "f8bfb15df9a28922699701852be9e514532f0f1e9e75420480ab11b90635a06d",
+  "quality": "not_run",
+  "peak_torch_allocated_bytes": 221682688,
+  "peak_torch_reserved_bytes": 236978176,
+  "portable": "not_run"
+}

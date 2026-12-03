@@ -1,4 +1,4 @@
-﻿"""Decode a supported still image into a lossless canonical baseline."""
+"""Decode a supported still image into a lossless canonical baseline."""
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
@@ -32,17 +32,28 @@ def import_image(path, project):
             width, height = image.size
             if width < 1 or height < 1 or max(width, height) > 100_000 or width * height > 100_000_000:
                 raise ValueError('INPUT_INVALID: dimensions')
-            if image.mode not in ('RGB', 'RGBA', 'P', 'L', 'LA') or image.getexif().get(274, 1) != 1:
+            if image.mode not in ('RGB', 'RGBA', 'P', '1', 'L', 'LA') or image.getexif().get(274, 1) != 1:
                 raise ValueError('UNSUPPORTED_FORMAT: mode or orientation')
             icc = image.info.get('icc_profile')
             alpha = image.mode in ('RGBA', 'LA') or 'transparency' in image.info
             canonical = image.convert('RGBA' if alpha else 'RGB')
             canonical.load()
+    except Image.DecompressionBombError as exc:
+        raise ValueError('INPUT_INVALID: dimensions') from exc
     except (OSError, SyntaxError) as exc:
         raise ValueError('INPUT_INVALID: invalid image') from exc
     pixels = np.asarray(canonical, dtype=np.uint8)
-    page_dir = project / 'pages' / str(uuid4())
-    page_dir.mkdir(parents=True, exist_ok=False)
+    if project.is_symlink() or getattr(project, 'is_junction', lambda: False)():
+        raise ValueError('INPUT_INVALID: project link')
+    project.mkdir(parents=True, exist_ok=True)
+    pages = project / 'pages'
+    if pages.is_symlink() or getattr(pages, 'is_junction', lambda: False)():
+        raise ValueError('INPUT_INVALID: pages link')
+    pages.mkdir(exist_ok=True)
+    if pages.resolve().parent != project.resolve():
+        raise ValueError('INPUT_INVALID: pages outside project')
+    page_dir = pages / str(uuid4())
+    page_dir.mkdir(exist_ok=False)
     source = page_dir / ('source' + path.suffix.lower())
     baseline = page_dir / 'baseline.png'
     with source.open('xb') as stream:

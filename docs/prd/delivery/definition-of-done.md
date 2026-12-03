@@ -14,6 +14,6 @@
 
 1. Kiểm repository hiện có, đọc AGENTS và xác nhận chưa có triển khai nào mâu thuẫn. Tạo skeleton tối thiểu cho core/test, lock dependency sau spike.
 2. Tạo fixture ảnh tổng hợp có texture/alpha và bộ test RAW LOCK thất bại có chủ đích; viết compositor/crop làm test pass.
-3. Tạo import baseline + project store + export create-new/decode verification; chứng minh một luồng PNG→mask thủ công→OpenCV→PNG giữ pixel.
+3. Tạo import baseline + project store + export create-new/decode verification; chứng minh một luồng PNG→mask thủ công→LaMa GPU→PNG giữ pixel.
 4. Lấy corpus hợp lệ và benchmark LaMa/FLUX/ứng viên detector trên Windows máy đích. Ghi kết quả vào docs/benchmarks và ADR; không thay mục tiêu bằng kết quả tự suy ra.
 5. Hoàn thiện UI mask/review, rồi queue/checkpoint và portable theo từng gate. Không xây dashboard/marketplace/plugin framework trước lõi an toàn.

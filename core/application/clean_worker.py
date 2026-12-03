@@ -1,4 +1,4 @@
-﻿"""Submit CPU work to an executor; collect results on the owning thread."""
+"""Submit CPU work to an executor; collect results on the owning thread."""
 from dataclasses import dataclass
 from core.application.clean_session import StaleResult
 from core.engines.opencv_cpu import clean_crop
@@ -7,6 +7,7 @@ from core.engines.opencv_cpu import clean_crop
 class CleanJob:
     request: object
     future: object
+    session: object
     cancelled: bool = False
     collected: bool = False
 
@@ -16,11 +17,13 @@ class CleanWorker:
 
     def submit(self, session):
         request = session.start_clean()
-        future = self._executor.submit(clean_crop, request.image, request.mask)
-        return CleanJob(request, future)
+        future = self._executor.submit(clean_crop, request.image.copy(), request.mask.copy())
+        return CleanJob(request, future, session)
 
     def cancel(self, job):
         job.cancelled = True
+        if hasattr(job.session, 'cancel_clean'):
+            job.session.cancel_clean(job.request)
         return job.future.cancel()
 
     def collect(self, session, job):

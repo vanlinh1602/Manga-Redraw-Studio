@@ -1,17 +1,19 @@
 # Manga Redraw Studio
 
-Dự án desktop Windows portable để clean/redraw truyện với AI local. Bộ tài liệu hiện tại là nền tảng phát triển; chưa bao gồm mã ứng dụng, model hay kết quả chạy thử.
+Dự án desktop Windows tiếng Việt để clean/redraw truyện, với yêu cầu RAW LOCK: pixel ngoài approved mask và alpha nguồn phải giữ nguyên; source và output cũ không bị ghi đè. Đặc tả chính thức nằm tại [PRD](PRD.md) và [AGENTS](AGENTS.md).
 
-- [PRD và mục lục đặc tả](PRD.md)
-- [Hướng dẫn cho agent](AGENTS.md)
-- [Backlog có thể triển khai](docs/prd/delivery/backlog.md)
-- [Roadmap và gates nghiệm thu](docs/prd/delivery/roadmap.md)
-- [Cách quản lý và cập nhật tài liệu](docs/prd/README.md)
+## Chạy bản M0 thử nghiệm trên máy đã chuẩn bị
 
-Đọc `PRD.md` trước khi bắt đầu. Giữ nguyên pixel ngoài approved mask, không overwrite và chạy local là các yêu cầu nền tảng.
+Bản hiện tại **chưa qua G0 hoặc G1**, chưa phải bản phát hành. Trên máy đã có Python nhúng và các wheel thử trong `runtime/g0-python-3.12.10` và `runtime/g0-probe`, chạy `run.bat`. Launcher dùng runtime thử dưới thư mục dự án, không cài Python hệ thống. Nếu thiếu runtime, launcher sẽ báo lỗi; `install.bat` chưa phải trình cài đặt hoàn chỉnh.
 
-## Môi trường phát triển
+Trong cửa sổ: mở ảnh/thư mục → chọn cọ, tẩy, hình chữ nhật hoặc đa giác → duyệt mask → Clean CPU → xem và duyệt kết quả → xuất PNG. Nhấn chuột phải kết thúc đa giác, kéo bằng nút giữa để pan; chọn zoom hoặc cuộn chuột để zoom. Kết quả mặc định nằm trong `exports/<run-id>/`, kèm manifest M0 thử nghiệm. Mỗi lần khởi động tạo project mới trong `projects/`; giao diện chưa hỗ trợ mở lại project.
 
-Python 3.11 là baseline đề xuất; phiên bản runtime và dependency sẽ được khóa sau kiểm chứng G0 trên Windows. Tạo môi trường ảo riêng và cài package cùng pytest trong môi trường đó khi đã chọn được dependency phù hợp. Cấu hình pytest tìm package `core` và đăng ký marker `gpu`; unit/integration không được tự tải model.
+Chỉ duyệt và xuất được trang có một region; LaMa/FLUX chưa hoạt động trong ứng dụng. Đây là luồng CPU thử nghiệm có sẵn trước quyết định đổi phạm vi; [PRD 1.5](PRD.md) yêu cầu LaMa GPU cho G1 và hoãn Clean CPU sau v1. Giao diện, runtime, giới hạn ảnh dài và offline chưa được nghiệm thu. Không dùng bản thử nghiệm cho dữ liệu quan trọng khi chưa có bản sao an toàn.
 
-Hiện repository mới có cấu trúc nền, chưa có chức năng ứng dụng hoặc bộ test để chạy. Hai file `.bat` chỉ báo chưa triển khai. Runtime, model và dữ liệu làm việc không đưa vào Git; các thư mục này được tạo khi chuẩn bị môi trường portable.
+## Phát triển và bằng chứng
+
+- [Backlog](docs/prd/delivery/backlog.md) và [roadmap/gates](docs/prd/delivery/roadmap.md)
+- [Bằng chứng G0 ban đầu](docs/benchmarks/2026-12-03-g0-initial/report.md), [5 crop CPU](docs/benchmarks/2026-12-03-g0-opencv-real/report.md)
+- [Lõi G1](docs/benchmarks/2026-12-03-g1-core/report.md) và [project store thử nghiệm](docs/benchmarks/2026-12-03-g1-core/project-store-report.md)
+
+`requirements-m0-trial.lock` chỉ ghi các wheel CPU thử trên Windows/Python 3.12; `runtime/g0-python-3.12.10/python.exe -B scripts/verify_m0_runtime.py` đối chiếu hash wheel và metadata phiên bản đã cài. Danh sách này chưa chứng minh license phân phối, hash toàn bộ file đã cài, runtime AI hoặc khả năng portable trên máy sạch.

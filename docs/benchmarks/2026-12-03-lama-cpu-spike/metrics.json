@@ -1,0 +1,26 @@
+{
+  "status": "smoke_only",
+  "checkpoint_sha256": "fccb7adffd53ec0974ee5503c3731c2c2f1e7e07856fd9228cdcc0b46fd5d423",
+  "config_sha256": "4fdeed49926e13b101c4dd9e193acec9e58677dfdb4ba49dd6a3a8927964e2a7",
+  "upstream_commit": "786f5936b27fb3dacd2b1ad799e4de968ea697e7",
+  "torch": "2.7.1+cpu",
+  "device": "cpu",
+  "precision": "float32",
+  "input_shape": [
+    1,
+    3,
+    128,
+    128
+  ],
+  "mask": "synthetic 32x32 rectangle",
+  "threads": 4,
+  "load_ms": 699.793,
+  "one_cold_inference_ms": 355.078,
+  "generator_state_keys": 989,
+  "output_sha256": "8e26448a2febf25b21b926599d1a1670d0f94334560b83466231665d9d9c734f",
+  "finite": true,
+  "sanitized_checkpoint_sha256": "6f1033d072c74f104be12c58b4e13b73eaf7dc9526a3c7de66c02e7c667ff1c9",
+  "quality": "not_run",
+  "gpu_vram": "not_run",
+  "portable": "not_run"
+}
