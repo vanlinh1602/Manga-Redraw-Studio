@@ -1,0 +1,183 @@
+{
+  "status": "provisional_not_locked",
+  "basis": "Owner confirmed eight folders are independent chapters on 2026-12-03.",
+  "method": "Before SFX labeling: folders 1-6 tuning, 7-8 holdout; no image-content selection.",
+  "limitations": "At least 100 labeled SFX regions, including at least 30 holdout regions, reference masks, coverage and reviewer remain unverified. Revisit before locking if insufficient.",
+  "manifest_sha256": "0ab5f44513bfd2d2fcf4329ba9fa9bfcfbfba0cef53e79c1ec1b152f73909097",
+  "tuning": {
+    "1": [
+      {
+        "path": "1/01.jpg",
+        "sha256": "c96eefd66820b8abd64bc6d74438e01c482d7c86d7365c1df81b308175aa47f0"
+      },
+      {
+        "path": "1/02.jpg",
+        "sha256": "18789a4e734f5feff602131d7a4173b5243e85230193d47da1ccd33080e3b7e1"
+      },
+      {
+        "path": "1/03.jpg",
+        "sha256": "ee17609d2ea83ad8fbca60d48297eac2ffd9535be34ed5fe9a02d65c8c39aa55"
+      },
+      {
+        "path": "1/04.jpg",
+        "sha256": "2ef633b73259afcfb4a5ae422955fa9e25e269c5a0636dbe626c3f90f7328c92"
+      },
+      {
+        "path": "1/05.jpg",
+        "sha256": "87b642fae15bde059a2343b0137a27d5a50596bef2201d8929d8d5a6e7ca58f4"
+      },
+      {
+        "path": "1/06.jpg",
+        "sha256": "1a2c205ba5d374a567393b2b6bf8093f298d9d64244d8f7a515d739d8bc02502"
+      }
+    ],
+    "2": [
+      {
+        "path": "2/01.jpg",
+        "sha256": "bc8ba4c08b2783ce9d268e6c58671437bdd94b6537b71e958f8247d175b9e78c"
+      },
+      {
+        "path": "2/02.jpg",
+        "sha256": "979fa1b95d565ff31dd28e72ea828c75ba2f58dd13660d4b3130bdc8fd11719d"
+      },
+      {
+        "path": "2/03.jpg",
+        "sha256": "1500b5663a929477af99c10b198ac7453f3eef72d981dc463df098772114dc81"
+      },
+      {
+        "path": "2/04.jpg",
+        "sha256": "8a6917d5b0b966b2b5e6e8a484390d4fbdb18ed40e21473fe8d24f92402c4590"
+      },
+      {
+        "path": "2/05.jpg",
+        "sha256": "c84b9f957dcec79da0099a8a9d8464c07dcb2bb1dc9a04f88d316292036f4466"
+      },
+      {
+        "path": "2/06.jpg",
+        "sha256": "55219168c90bced129a5b2520c1d4cc791c43dd84f40e015df5033b28c33de22"
+      }
+    ],
+    "3": [
+      {
+        "path": "3/01.jpg",
+        "sha256": "f5768bd57995601e2283b0f681f024f5c2a2effbe8a84aa3b30dbd02d1d96335"
+      },
+      {
+        "path": "3/02.jpg",
+        "sha256": "a460ebf5b83bf3ad9899653442f294d0bcf65d2632707b5fe0da067842faae06"
+      },
+      {
+        "path": "3/03.jpg",
+        "sha256": "a7dbb04e0d99573eb225f944e459d92e9af22f84a1be85fffc60f65e61df2afd"
+      },
+      {
+        "path": "3/04.jpg",
+        "sha256": "cdba4d6e2940839ff4859eca1d74fbb87b0279ffcc18dc4d81c043ef03604186"
+      }
+    ],
+    "4": [
+      {
+        "path": "4/01.jpg",
+        "sha256": "cde6a5f6441fe8e7ee66bf681a6ebbd627d109a60b8543b09b43cb1dfbc71b58"
+      },
+      {
+        "path": "4/02.jpg",
+        "sha256": "395b2dcfea6e62e1ed5d6d03ad23db5961e313a1d10d2f9308b65a70383409c7"
+      },
+      {
+        "path": "4/03.jpg",
+        "sha256": "330dc38da74f523b2d524112b7d9dd23021792e5ce588a74d7245ad7c2f13813"
+      },
+      {
+        "path": "4/04.jpg",
+        "sha256": "e62b2d14d81a655fac91c31fd3d0eb3501819c1186b94ce6fd44368a128fc051"
+      },
+      {
+        "path": "4/05.jpg",
+        "sha256": "ab8c3e032816231a9f7b490eaf14bbe7fc97fd676eefc26979a391147e09f6c0"
+      }
+    ],
+    "5": [
+      {
+        "path": "5/01.jpg",
+        "sha256": "95740b6ff0d7fe519922eb81998871fa43f56cb1216e24a628f54b8814fb2497"
+      },
+      {
+        "path": "5/02.jpg",
+        "sha256": "cbcf4c43fa835390d50196fee180832c096411132a6c6d9601e9e3b819ab71ad"
+      },
+      {
+        "path": "5/03.jpg",
+        "sha256": "444163154cbc7c0e704b1500b75a3b1617b9fc8c558bed02956ec1f21369a359"
+      },
+      {
+        "path": "5/04.jpg",
+        "sha256": "612358116a3efc98893e971988fccf26a8107866df7ff4fbc45bce96da18e589"
+      }
+    ],
+    "6": [
+      {
+        "path": "6/01.jpg",
+        "sha256": "3a31a0497f4a6c330e903c66689cd55a0e00743964da0464cdfa87dc7ca46687"
+      },
+      {
+        "path": "6/02.jpg",
+        "sha256": "c3943253259723d98bc66c56b1e3b20d4d574735e379f6c1ebf3f30d432c0982"
+      },
+      {
+        "path": "6/03.jpg",
+        "sha256": "97d866c908b379534fc70f843b7cca98a5ed53e5f2601a01bf17612f250e3b8f"
+      },
+      {
+        "path": "6/04.jpg",
+        "sha256": "fef2f00e64bb8f9bcc4721f933674ff1ba49bbea6f9db575eb3d39009385ba27"
+      }
+    ]
+  },
+  "holdout": {
+    "7": [
+      {
+        "path": "7/01.jpg",
+        "sha256": "922320bdef3b34be24c184b10009326ed776061db56e8d733cae0f04550b9d7e"
+      },
+      {
+        "path": "7/02.jpg",
+        "sha256": "c91ff19aa0c67e6f2843b0572b5413c856bdd3b334c4ecb4d2631cb843b04195"
+      },
+      {
+        "path": "7/03.jpg",
+        "sha256": "d7917b2aa203eccbab9fdaf7f26cc94b540cc1a1cf275bccaf970ddf0fb86484"
+      },
+      {
+        "path": "7/04.jpg",
+        "sha256": "18af89a61e5f9f1d4a647dcf43c7fb0b49a226e87168c019094fb6b489a3891d"
+      },
+      {
+        "path": "7/05.jpg",
+        "sha256": "7ac4ed2f8322980b869b9dc91c6c9973e9f41393c1c7d11b1ec51d9715311069"
+      }
+    ],
+    "8": [
+      {
+        "path": "8/01.jpg",
+        "sha256": "8e7852597607c3b6d6fa5fe6482d4d3141f2c2e7278d34198d393c9eb10bdc5f"
+      },
+      {
+        "path": "8/02.jpg",
+        "sha256": "3e74c4b0e9776c57c527e1fb81fa99bbf9120608d4c57fa33b4742ce77476344"
+      },
+      {
+        "path": "8/03.jpg",
+        "sha256": "0405800172834c5188f2ec7a64d9febdf24a14233094264974e577b62c4cac6f"
+      },
+      {
+        "path": "8/04.jpg",
+        "sha256": "80fe217e7c53b6e349a6c98451bdab4d3e0d1104f06f13bce13566a3b6f1c1d3"
+      },
+      {
+        "path": "8/05.jpg",
+        "sha256": "42ba83daacb97a064a15c922b12d5b54fb587ee7d0c9261199dc5ecdac25d95d"
+      }
+    ]
+  }
+}

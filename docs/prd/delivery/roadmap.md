@@ -9,7 +9,7 @@ Các khoảng thời gian dưới đây là **ước lượng lập kế hoạch
 | Gate | Phạm vi / ước lượng | Artifact bắt buộc để qua | Điều kiện dừng / quay lại |
 |---|---|---|---|
 | G0 — feasibility | 3–5 ngày công | Chốt dependency/runtime Windows; corpus/quyền dùng; 5 crop/backend; license ledger; số VRAM/RAM/timing thật; ADR preset và ngưỡng QC | Không chạy vừa/không có quyền: thay checkpoint/backend qua ADR, chưa hứa FLUX v1 |
-| G1 — M0 an toàn | Ước lượng cũ cần rà lại | Import, baseline, mask editor, LaMa GPU, duyệt kết quả, compositor/export; AT-001/002/005/006/008/010/011/012/018/021/023/032 pass với phần M0 | Bất kỳ đổi pixel ngoài mask hoặc overwrite: không sang automation |
+| G1 — M0 an toàn | Ước lượng cũ cần rà lại | Import, baseline, mask editor, LaMa GPU, xem kết quả tùy chọn, compositor/export; AT-001/002/005/006/008/010/011/012/018/021/023/032 pass với phần M0 | Bất kỳ đổi pixel ngoài mask hoặc overwrite: không sang automation |
 | G2 — M1 dùng được | Ước lượng cũ cần rà lại | Project/recovery, detector Hàn, UI review; AT-004/013/014/017/018/020/022/027 theo phạm vi M1; ngưỡng holdout đã chốt | Chất lượng chưa đủ: đánh experimental, ưu tiên chỉnh mask/manual; không quảng cáo tự động hóa đạt |
 | G3 — Redraw FLUX | 5–10 ngày | Adapter/workflow/model pin, cancel/reconcile, best-of-4, GPU lease; AT-009/019/028; báo quality/VRAM máy đích; license dùng hợp lệ | FLUX chưa qua license/hardware/quality: giữ M1, gate FLUX blocked |
 | G4 — v1 portable/batch | 7–12 ngày | Batch/resume, ZIP/CBZ, diagnostics/cache, portable sạch, full test matrix; AT-003/015/016/024/025/026/029/030; stress 100 trang và ảnh dài | OOM/leak, write ngoài tool do app, lỗi recovery/no-overwrite: không release v1 |

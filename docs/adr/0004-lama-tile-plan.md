@@ -1,5 +1,7 @@
 # ADR-0004 — Tile plan thử nghiệm cho LaMa
 
+> [ADR-0007](0007-automatic-mask-grouping.md) bổ sung grouping trước tile cho preset mới; tile plan v1 và semantics request cũ vẫn áp dụng.
+
 - Status: proposed; ngày 04/12/2026. Liên quan TASK-006, FR-010/011/016, NFR-001/010, AT-010/011/012/023/032.
 - Bối cảnh: mask có bbox lớn hơn giới hạn 1024 px của inference LaMa M0 bị từ chối, cản trở ảnh dài. RAW LOCK và approval vẫn là quyền ghi duy nhất.
 - Phương án: giảm kích thước crop, từ chối crop lớn hoặc chia crop gốc thành tile. Giảm kích thước làm thay đổi chi tiết inference; từ chối không đáp ứng nhu cầu ảnh dài. Thử chia tile không resize, tối đa 1024 px với overlap 64 px; context 32 px vẫn được cộng ở biên crop chung.

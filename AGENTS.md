@@ -1,6 +1,6 @@
 # AGENTS.md — Manga Redraw Studio
 
-Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.5 ngày 03/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
+Áp dụng cho repository chứa file này. Nguồn yêu cầu sản phẩm là [PRD.md](PRD.md), phiên bản 1.7 ngày 04/12/2026. Tài liệu hướng dẫn phát triển, không tuyên bố code/model/test đã tồn tại. Đọc PRD trước khi lập kế hoạch hoặc sửa code. `PRD.md` là mục lục; đọc thêm các file chủ đề được liên kết, đặc biệt [RAW LOCK](docs/prd/engineering/raw-lock.md), [FR](docs/prd/requirements/functional.md), [NFR](docs/prd/requirements/non-functional.md), [contracts](docs/prd/engineering/backend-contracts.md) và [acceptance tests](docs/prd/quality/acceptance-tests.md).
 
 ## 1. Mục tiêu và phạm vi
 
@@ -13,7 +13,8 @@ Không thêm dịch, typesetting, crawler, cloud, training model, PSD hoặc fra
 1. **RAW LOCK:** output đúng W/H baseline; số pixel đổi ngoài hợp approved mask của patch được chọn bằng **0**. Kiểm ở compositor và sau khi PNG được ghi/đọc lại. Vi phạm phải chặn xuất, không có bypass.
 2. Source bytes và baseline immutable. Không overwrite source, output cũ hoặc candidate được tham chiếu. PNG dùng run folder mới và publish create-new không replace, chống cả race giữa check và write.
 3. Approved mask nhị phân đúng độ phân giải gốc, revision/hash bất biến. Proposal/inference mask và blend alpha không phải quyền ghi. Grow/blur sau duyệt không được nới quyền; alpha blend bằng 0 ngoài mask. Giữ kênh alpha nguồn trên toàn ảnh ở v1.
-4. Sửa mask/tham số/candidate/thứ tự ghép phải invalidate kết quả/QC/approval liên quan. Event hoặc result của attempt/revision cũ không tự áp vào trang hiện tại. Duyệt mask khác duyệt chất lượng kết quả.
+   Với nhóm xử lý tự động từ một mask trang, mask mỗi nhóm chỉ gồm pixel của snapshot đã duyệt; các nhóm không chồng pixel và hợp mask nhóm phải bằng đúng snapshot. Không dùng phép giãn phục vụ grouping làm quyền ghi; xem [ADR-0007](docs/adr/0007-automatic-mask-grouping.md).
+4. Sửa mask/tham số/candidate/thứ tự ghép phải invalidate kết quả/QC/approval liên quan. Event hoặc result của attempt/revision cũ không tự áp vào trang hiện tại. Duyệt mask vẫn bắt buộc; duyệt chất lượng kết quả là tùy chọn và không tự ghi nhận là đã duyệt khi xuất.
 5. Crop/resize/pad chỉ áp vào vùng inference. Rectangle `[x0,y0,x1,y1)`, origin trên trái; inverse mapping về raster gốc trước stitch. UI preview không là nguồn dữ liệu xuất.
 6. Local/offline sau chuẩn bị model; chỉ loopback cho backend. Không telemetry/cloud/API node hoặc auto-download trong inference. Runtime/cache/temp/log/config/model/project/export mặc định dưới thư mục tool; không sửa Python/PATH/registry toàn hệ thống.
 7. Một GPU job nặng và một writer/project. Model/worker không chạy trên UI thread. Không thay resolved params/model/precision/quality ngầm khi OOM. Retry theo PRD, lưu actual provenance.

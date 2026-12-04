@@ -1,58 +1,138 @@
 """Vietnamese M0 desktop workflow."""
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QListWidget,
-    QMainWindow, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget)
+from pathlib import Path
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QIcon, QImageReader, QKeySequence, QPixmap
+from PySide6.QtWidgets import (QButtonGroup, QComboBox, QFileDialog, QHBoxLayout, QLabel, QListWidget,
+    QListWidgetItem, QMainWindow, QPushButton, QScrollArea, QSpinBox, QSplitter, QToolButton, QVBoxLayout, QWidget)
 from core.ui.canvas import MaskCanvas
+from core.ui.compare_view import CompareView
+from core.ui.workspace_layout import build_workspace
+from core.ui.icons import icon
+from core.ui.theme import PALETTES, load_theme, save_theme, stylesheet
 
 class MainWindow(QMainWindow):
-    def __init__(self, workspace):
+    def __init__(self, workspace, config_dir=None):
         super().__init__()
         self.workspace = workspace
         self.current_page = None
         self.canvas = None
         self.active_job = None
         self._job_page = None
+        self._hidden_layers = {}
+        self._view_states = {}
+        self._comparison = None
+        self._comparison_view_state = None
+        self.config_dir = Path(config_dir) if config_dir else Path(__file__).resolve().parents[2] / 'config'
+        self.theme_name = load_theme(self.config_dir)
         self.setWindowTitle('Manga Redraw Studio — M0 thử nghiệm')
         self.resize(1200, 760)
-        root = QWidget(); self.setCentralWidget(root)
-        layout = QVBoxLayout(root)
-        controls = QHBoxLayout(); layout.addLayout(controls)
-        self.open_button = QPushButton('Mở ảnh'); self.open_button.clicked.connect(self.open_dialog); controls.addWidget(self.open_button)
-        self.folder_button = QPushButton('Mở thư mục'); self.folder_button.clicked.connect(self.open_folder); controls.addWidget(self.folder_button)
-        controls.addSpacing(16)
-        self.tools = QComboBox(); self.tools.addItems(['Cọ', 'Tẩy', 'Hình chữ nhật', 'Đa giác']); self.tools.currentIndexChanged.connect(self._set_tool); controls.addWidget(self.tools)
-        controls.addWidget(QLabel('Cỡ cọ'))
-        self.brush_size = QSpinBox(); self.brush_size.setRange(1,200); self.brush_size.setValue(1); self.brush_size.valueChanged.connect(self._set_tool); controls.addWidget(self.brush_size)
-        undo = QPushButton('Hoàn tác'); undo.clicked.connect(lambda: self.canvas and self.canvas.undo()); controls.addWidget(undo)
-        redo = QPushButton('Làm lại'); redo.clicked.connect(lambda: self.canvas and self.canvas.redo()); controls.addWidget(redo)
-        grow = QPushButton('Mở rộng 1 px'); grow.clicked.connect(lambda: self.canvas and self.canvas.grow(1)); controls.addWidget(grow)
-        controls.addStretch()
-        self.zoom = QComboBox(); self.zoom.addItems(['25%', '100%', '400%']); self.zoom.setCurrentIndex(1)
-        self.zoom.currentIndexChanged.connect(self._set_zoom); controls.addWidget(self.zoom)
-        splitter = QSplitter(); layout.addWidget(splitter, 1)
-        self.pages = QListWidget(); self.pages.setMinimumWidth(180); self.pages.currentRowChanged.connect(self._select_page); splitter.addWidget(self.pages)
-        self.center = QWidget(); self.center_layout = QVBoxLayout(self.center); self.center_layout.setContentsMargins(0,0,0,0)
-        self.empty = QLabel('Mở ảnh hoặc thư mục để bắt đầu.'); self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter); self.center_layout.addWidget(self.empty)
-        splitter.addWidget(self.center)
-        panel = QWidget(); panel.setMaximumWidth(300); panel_layout = QVBoxLayout(panel)
-        self.details = QLabel('Chưa có ảnh'); self.details.setWordWrap(True); panel_layout.addWidget(self.details)
-        panel_layout.addWidget(QLabel('Vùng đang chỉnh'))
-        self.regions = QComboBox(); self.regions.currentIndexChanged.connect(self._select_region); panel_layout.addWidget(self.regions)
-        for label, callback in [('Thêm vùng', self.add_region), ('Đưa vùng lên', lambda: self.move_region(-1)),
-                                ('Đưa vùng xuống', lambda: self.move_region(1))]:
-            button = QPushButton(label); button.clicked.connect(callback); panel_layout.addWidget(button)
-        for text, callback in [('Duyệt mask',self.approve_mask),('Clean LaMa GPU',self.start_clean),('Hủy Clean',self.cancel_clean),('Xem ảnh gốc',self.show_original),('Xem kết quả',self.show_result),('Duyệt kết quả',self.approve_result),('Xuất PNG',self.export_current)]:
-            button = QPushButton(text); button.clicked.connect(callback); panel_layout.addWidget(button)
-        help_text = QLabel('Đa giác: nhấn chuột phải để kết thúc. Kéo bằng nút chuột giữa để pan. Cuộn chuột để zoom.')
-        help_text.setWordWrap(True); panel_layout.addWidget(help_text)
-        panel_layout.addStretch(); splitter.addWidget(panel); splitter.setSizes([200,760,220])
-        self.coordinates = QLabel('x: ?  y: ?'); layout.addWidget(self.coordinates)
-        self.notice = QLabel('Sẵn sàng. LaMa GPU thử nghiệm; FLUX chưa khả dụng.'); self.notice.setWordWrap(True); layout.addWidget(self.notice)
         self._ids = []
+        build_workspace(self)
+        self._set_page_controls(False)
         self._timer = QTimer(self); self._timer.timeout.connect(self._poll)
-        for shortcut, action in [('Ctrl+Z',lambda: self.canvas and self.canvas.undo()),('Ctrl+Y',lambda: self.canvas and self.canvas.redo())]:
-            a = QAction(self); a.setShortcut(QKeySequence(shortcut)); a.triggered.connect(action); self.addAction(a)
+
+    def _set_icon(self, control, name):
+        control.setProperty('iconName', name)
+        control.setIcon(icon(name, PALETTES[self.theme_name]['text']))
+
+    def _toggle_focus(self):
+        if self._focus_visibility is None:
+            self._focus_visibility = (not self.left_panel.isHidden(), not self.right_panel.isHidden())
+            self.left_panel.hide(); self.right_panel.hide()
+        else:
+            left, right = self._focus_visibility
+            self._focus_visibility = None
+            self.left_panel.setVisible(left); self.right_panel.setVisible(right)
+
+    def _choose_tool(self, index):
+        self._close_compare()
+        self.tools.setCurrentIndex(index)
+        self._set_tool()
+        if self.canvas and index < 4:
+            self.raw_button.setChecked(False)
+            self.canvas.show_edit()
+
+    def _set_raw_view(self, checked):
+        if self.canvas:
+            self._close_compare()
+            self.canvas.show_original() if checked else self.canvas.show_edit()
+
+    def _set_compare_buttons(self, checked):
+        for button in (self.rail.buttons['compare'], self.document_bar.buttons['compare']):
+            button.blockSignals(True); button.setChecked(checked); button.blockSignals(False)
+
+    def _toggle_compare(self, checked):
+        if not checked:
+            self._close_compare()
+            return
+        if self._comparison is not None:
+            self._set_compare_buttons(True)
+            return
+        if self.current_page is None:
+            self._set_compare_buttons(False)
+            self.notice.setText('Hãy mở ảnh và tạo kết quả trước khi so sánh.')
+            return
+        try:
+            pixels = self.workspace.preview(self.current_page)
+            self.raw_button.setChecked(False)
+            self._comparison_view_state = (self.canvas.transform().m11(),
+                self.canvas.horizontalScrollBar().value(), self.canvas.verticalScrollBar().value())
+            fit = max(.05, (self.center.width() - 32) / (2 * self.canvas.scene().width()))
+            if self.canvas.transform().m11() > fit:
+                self.canvas.set_zoom(fit)
+            self.center_layout.removeWidget(self.canvas)
+            self._comparison = CompareView(self.canvas, self.current_page, pixels)
+            self.center_layout.addWidget(self._comparison, 1)
+            self._set_compare_buttons(True)
+            self.notice.setText('So sánh ảnh gốc và kết quả hiện tại.')
+        except Exception as exc:
+            if self.canvas.parent() is None:
+                self.center_layout.addWidget(self.canvas, 1)
+            if self._comparison_view_state:
+                zoom, horizontal, vertical = self._comparison_view_state
+                self._comparison_view_state = None
+                self.canvas.set_zoom(zoom)
+                self.canvas.horizontalScrollBar().setValue(horizontal); self.canvas.verticalScrollBar().setValue(vertical)
+            self._set_compare_buttons(False)
+            self._error(exc)
+
+    def _close_compare(self):
+        if self._comparison is None:
+            return
+        comparison, self._comparison = self._comparison, None
+        self.center_layout.removeWidget(comparison)
+        canvas = comparison.take_primary()
+        self.center_layout.addWidget(canvas, 1)
+        comparison.deleteLater()
+        if self._comparison_view_state:
+            zoom, horizontal, vertical = self._comparison_view_state
+            self._comparison_view_state = None
+            canvas.set_zoom(zoom)
+            canvas.horizontalScrollBar().setValue(horizontal); canvas.verticalScrollBar().setValue(vertical)
+        self._set_compare_buttons(False)
+
+    def _zoom_by(self, factor):
+        if self.canvas:
+            self.canvas.set_zoom(max(.05, min(16., self.canvas.transform().m11() * factor)))
+
+    def _set_page_controls(self, enabled):
+        for button in (self.options.buttons['redraw'], self.options.buttons['export'],
+                       self.inspector.clean_button, self.inspector.add_button,
+                       self.inspector.up_button, self.inspector.down_button,
+                       self.raw_button, self.result_button):
+            button.setEnabled(enabled)
+
+    def _change_theme(self, index):
+        self.theme_name = ('dark', 'light')[index]
+        self.setStyleSheet(stylesheet(self.theme_name))
+        for control in self.findChildren(QWidget):
+            name = control.property('iconName')
+            if name:
+                self._set_icon(control, name)
+        try:
+            save_theme(self.config_dir, self.theme_name)
+        except OSError:
+            self.notice.setText('Không lưu được giao diện; hãy kiểm tra quyền ghi thư mục config.')
 
     def _error(self, exc):
         message = str(exc)
@@ -61,7 +141,6 @@ class MainWindow(QMainWindow):
             'MASK_NOT_APPROVED': 'Hãy chỉnh và duyệt mask trước khi Clean.',
             'Empty mask': 'Mask đang rỗng; hãy vẽ vùng cần làm sạch.',
             'STALE_REVISION': 'Mask đã thay đổi; hãy duyệt và chạy Clean lại.',
-            'Result not approved': 'Hãy xem và duyệt kết quả trước khi xuất.',
             'No current candidate': 'Chưa có kết quả; hãy duyệt mask và chạy Clean.',
             'RAW_LOCK_VIOLATION': 'Kiểm tra pixel thất bại; xuất đã bị chặn.',
             'PROJECT_LOCKED': 'Project đang được mở để ghi ở nơi khác.',
@@ -94,8 +173,19 @@ class MainWindow(QMainWindow):
             failures = []
             for item in report:
                 if item.page_id:
-                    self._ids.append(item.page_id); self.pages.addItem(item.name)
+                    self._ids.append(item.page_id)
+                    page = self.workspace.page(item.page_id)
+                    reader = QImageReader(str(page.store.page_source_path(page.page_id)))
+                    size = reader.size(); size.scale(QSize(100, 104), Qt.AspectRatioMode.KeepAspectRatio)
+                    reader.setScaledSize(size)
+                    thumbnail = QPixmap.fromImage(reader.read())
+                    thumbnail_icon = QIcon(thumbnail)
+                    thumbnail_icon.addPixmap(thumbnail, QIcon.Mode.Selected, QIcon.State.On)
+                    thumbnail_icon.addPixmap(thumbnail, QIcon.Mode.Selected, QIcon.State.Off)
+                    entry = QListWidgetItem(thumbnail_icon, item.name)
+                    entry.setToolTip(item.name); self.pages.addItem(entry)
                 else: failures.append(item.name + ': ' + str(item.error))
+            self.page_count.setText(f'{len(self._ids):02d}')
             if self.current_page is None and self._ids: self.pages.setCurrentRow(0)
             self.notice.setText('Đã nhập ' + str(sum(x.page_id is not None for x in report)) + ' ảnh.' + (' Lỗi: ' + '; '.join(failures) if failures else ''))
         except Exception as exc: self._error(exc)
@@ -103,9 +193,13 @@ class MainWindow(QMainWindow):
     def _select_page(self, row):
         if row < 0 or row >= len(self._ids): return
         try:
+            self._close_compare()
+            if self.canvas is not None and self.current_page is not None:
+                self._view_states[self.current_page.page_id] = (self.canvas.transform().m11(),
+                    self.canvas.horizontalScrollBar().value(), self.canvas.verticalScrollBar().value())
             page = self.workspace.page(self._ids[row])
             canvas = MaskCanvas(page)
-            canvas.changed.connect(lambda: self.notice.setText('Mask đã thay đổi; cần duyệt lại.'))
+            canvas.changed.connect(self._mask_changed)
             canvas.problem.connect(lambda message: self._error(message))
             canvas.coordinateChanged.connect(lambda x,y: self.coordinates.setText(f'x: {x}  y: {y}'))
             canvas.zoomChanged.connect(self._sync_zoom)
@@ -113,15 +207,78 @@ class MainWindow(QMainWindow):
                 self.center_layout.removeWidget(self.canvas); self.canvas.deleteLater()
             self.empty.hide(); self.center_layout.addWidget(canvas)
             self.canvas = canvas; self.current_page = page
+            self._set_page_controls(True)
+            canvas.set_mask_visible(self.rail.buttons['mask'].isChecked())
+            canvas.set_mask_opacity(self.options.opacity_slider.value() / 100)
+            self.raw_button.setChecked(False)
             self.regions.blockSignals(True)
             self.regions.clear()
             self.regions.addItems([f'Vùng {index + 1}' for index in range(len(page.regions))])
             self.regions.setCurrentIndex(page.regions.index(page.region))
             self.regions.blockSignals(False)
+            self._refresh_layers()
             shape = page.editor.mask.shape
-            self.details.setText(f'{page.name}\nKích thước gốc: {shape[1]} × {shape[0]} px\nMask và kết quả cần được duyệt riêng.')
+            self.details.setText(f'{page.name}\n{shape[1]} × {shape[0]} px')
+            self.document_bar.filename.setText(page.name)
+            self.document_bar.dimensions.setText(f'· {shape[1]} × {shape[0]}')
+            self.inspector.raw_dimensions.setText(f'{shape[1]} × {shape[0]}')
+            self.inspector.raw_status.setText('Chưa kiểm tra')
+            self.status.lock_status.setText('RAW LOCK · Chưa kiểm tra')
             self._set_tool()
-            self._set_zoom()
+            state = self._view_states.get(page.page_id)
+            if state:
+                canvas.set_zoom(state[0]); canvas.horizontalScrollBar().setValue(state[1]); canvas.verticalScrollBar().setValue(state[2])
+            else:
+                self._set_zoom()
+        except Exception as exc: self._error(exc)
+
+    def _mask_changed(self):
+        self.notice.setText('Vùng chọn đã thay đổi; nhấn Clean để xử lý.')
+        self.inspector.raw_status.setText('Chưa kiểm tra')
+        self.status.lock_status.setText('RAW LOCK · Chưa kiểm tra')
+
+    def _refresh_layers(self):
+        if self.current_page is None: return
+        page = self.current_page
+        hidden = self._hidden_layers.setdefault(page.page_id, set())
+        self.inspector.region_count.setText(f'{len(page.regions):02d}')
+        self.layer_list.setFixedHeight(min(max(len(page.regions), 1), 3) * 44)
+        self.layer_list.blockSignals(True)
+        self.layer_list.clear()
+        for index, region in enumerate(page.regions):
+            item = QListWidgetItem()
+            item.setData(Qt.ItemDataRole.UserRole, region)
+            self.layer_list.addItem(item)
+            row = QWidget(); row_layout = QHBoxLayout(row); row_layout.setContentsMargins(7, 2, 7, 2); row_layout.setSpacing(8)
+            badge = QLabel(f'{index + 1:02d}'); badge.setObjectName('regionBadge'); badge.setFixedSize(22, 22)
+            badge.setAlignment(Qt.AlignmentFlag.AlignCenter); badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents); row_layout.addWidget(badge)
+            label = QLabel(f'Vùng {index + 1}'); label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents); row_layout.addWidget(label); row_layout.addStretch()
+            eye = QPushButton(); self._set_icon(eye, 'eye-off' if region in hidden else 'eye'); eye.setObjectName('layerVisibility')
+            eye.setToolTip('Hiện kết quả layer' if region in hidden else 'Ẩn kết quả layer')
+            eye.setAccessibleName(eye.toolTip()); eye.clicked.connect(lambda checked=False, layer=region: self._toggle_layer_visibility(layer))
+            row_layout.addWidget(eye)
+            item.setSizeHint(QSize(0, 42)); self.layer_list.setItemWidget(item, row)
+        self.layer_list.setCurrentRow(page.regions.index(page.region))
+        self.layer_list.blockSignals(False)
+
+    def _layer_selected(self, row):
+        if row >= 0:
+            self.regions.setCurrentIndex(row)
+
+    def _toggle_layer_visibility(self, region):
+        if self.current_page is None: return
+        self._close_compare()
+        hidden = self._hidden_layers.setdefault(self.current_page.page_id, set())
+        if region in hidden:
+            hidden.discard(region)
+        else:
+            hidden.add(region)
+        self._refresh_layers()
+        try:
+            self.raw_button.setChecked(False)
+            visible = set(self.current_page.regions) - hidden
+            self.canvas.show_result(self.workspace.preview_visible(self.current_page, visible))
+            self.notice.setText('Ẩn/hiện chỉ áp dụng khi xem; hãy hiện tất cả layer trước khi xuất.')
         except Exception as exc: self._error(exc)
 
     def _select_region(self, index):
@@ -144,7 +301,8 @@ class MainWindow(QMainWindow):
         try:
             self.current_page.add_region()
             self._select_page(self.pages.currentRow())
-            self.notice.setText('Đã thêm vùng; hãy chỉnh và duyệt mask.')
+            self._invalidate_raw_status()
+            self.notice.setText('Đã thêm vùng; vẽ vùng cần làm sạch.')
         except Exception as exc: self._error(exc)
 
     def move_region(self, offset):
@@ -154,21 +312,38 @@ class MainWindow(QMainWindow):
         try:
             if self.current_page.move_region(offset):
                 self._select_page(self.pages.currentRow())
-                self.notice.setText('Đã đổi thứ tự ghép; cần duyệt lại kết quả trang.')
+                self._invalidate_raw_status()
+                self.notice.setText('Đã đổi thứ tự ghép; hãy kiểm tra kết quả trang.')
         except Exception as exc: self._error(exc)
 
     def _sync_zoom(self, factor):
-        levels = [0.25, 1.0, 4.0]
-        if factor in levels:
-            self.zoom.setCurrentIndex(levels.index(factor))
+        text = f'{factor * 100:.0f}%'
+        self.document_bar.zoom_value.setText(text)
+        self.zoom.blockSignals(True)
+        index = self.zoom.findText(text)
+        if index < 0:
+            self.zoom.addItem(text)
+            index = self.zoom.count() - 1
+        self.zoom.setCurrentIndex(index)
+        self.zoom.blockSignals(False)
+
+    def _invalidate_raw_status(self):
+        self.inspector.raw_status.setText('Chưa kiểm tra')
+        self.status.lock_status.setText('RAW LOCK · Chưa kiểm tra')
 
     def _set_zoom(self):
         if self.canvas:
-            self.canvas.set_zoom([0.25, 1.0, 4.0][self.zoom.currentIndex()])
+            self.canvas.set_zoom(float(self.zoom.currentText().rstrip('%')) / 100)
 
     def _set_tool(self):
+        name = ['brush','eraser','rectangle','polygon','pan','zoom'][self.tools.currentIndex()]
+        if hasattr(self, 'tool_buttons'):
+            self.tool_buttons[name].setChecked(True)
+        self.options.tool_label.setText(['Cọ mask', 'Tẩy mask', 'Chữ nhật', 'Lasso', 'Di chuyển', 'Zoom'][self.tools.currentIndex()])
+        for control in (self.options.size_label, self.options.brush_slider, self.options.brush_value):
+            control.setVisible(name in ('brush', 'eraser'))
         if self.canvas:
-            self.canvas.tool = ['brush','eraser','rectangle','polygon'][self.tools.currentIndex()]
+            self.canvas.tool = 'hand' if name == 'pan' else name
             self.canvas.brush_size = self.brush_size.value()
 
     def approve_mask(self):
@@ -181,17 +356,25 @@ class MainWindow(QMainWindow):
 
     def start_clean(self):
         if self.current_page is None: return
+        self._close_compare()
         if self.active_job is not None:
             self.notice.setText('Clean đang chạy; vui lòng chờ.'); return
         try:
+            if not self.current_page.editor.mask.any():
+                raise ValueError('Empty mask')
+            self.current_page.session.approve_mask()
             self._job_page = self.current_page
             self.active_job = self.workspace.clean(self.current_page)
+            self._invalidate_raw_status()
+            self.inspector.cancel_button.show()
+            self.inspector.job_status.setText('Đang xử lý LaMa GPU…')
             self.notice.setText('Đang Clean…'); self._timer.start(50)
         except Exception as exc: self._error(exc)
 
     def cancel_clean(self):
         if self.active_job is None: return
         confirmed = self.workspace.cancel(self.active_job)
+        self.inspector.job_status.setText('Đang hủy tác vụ…')
         self.notice.setText('Đã hủy tác vụ.' if confirmed else 'Đã yêu cầu hủy; đang chờ tác vụ dừng.')
 
     def _poll(self):
@@ -203,8 +386,10 @@ class MainWindow(QMainWindow):
         if status == 'running': return
         job, page = self.active_job, self._job_page
         self._timer.stop(); self.active_job = None; self._job_page = None
+        self.inspector.cancel_button.hide()
         try:
             self.workspace.collect(page, job)
+            self.inspector.job_status.setText('Tác vụ hoàn tất')
             if page is self.current_page and not self.show_result(): return
             warnings = []
             if len(page.regions) > 1 and self.workspace.store.page_has_overlap(page.page_id):
@@ -212,8 +397,10 @@ class MainWindow(QMainWindow):
             if any('TILE_SEAM_REVIEW' in (self.workspace.store.candidate_provenance(region) or {}).get('warnings', [])
                    for region in page.regions):
                 warnings.append('Hãy kiểm tra đường nối tile.')
-            self.notice.setText(' '.join(warnings + ['Hãy xem và duyệt kết quả trước khi xuất.']))
-        except Exception as exc: self._error(exc)
+            self.notice.setText(' '.join(warnings + ['Đã có kết quả; có thể xem hoặc xuất PNG.']))
+        except Exception as exc:
+            self.inspector.job_status.setText('Tác vụ không hoàn tất')
+            self._error(exc)
 
     def show_original(self):
         if self.canvas: self.canvas.show_original()
@@ -221,22 +408,23 @@ class MainWindow(QMainWindow):
     def show_result(self):
         if self.current_page is None: return
         try:
+            self.raw_button.setChecked(False)
             self.canvas.show_result(self.workspace.preview(self.current_page))
             if len(self.current_page.regions) > 1 and self.workspace.store.page_has_overlap(self.current_page.page_id):
-                self.notice.setText('Các vùng có phần chồng nhau; vùng ở sau thắng. Hãy kiểm tra trước khi duyệt.')
+                self.notice.setText('Các vùng có phần chồng nhau; vùng ở sau thắng.')
             return True
         except Exception as exc:
             self._error(exc)
             return False
 
-    def approve_result(self):
-        if self.current_page is None: return
-        try:
-            self.current_page.session.approve_result(); self.notice.setText('Đã duyệt kết quả hiện tại.')
-        except Exception as exc: self._error(exc)
-
     def export_current(self):
         if self.current_page is None: return None
+        if self._hidden_layers.get(self.current_page.page_id):
+            self.notice.setText('Hãy hiện tất cả layer trước khi xuất; ẩn layer chỉ dùng để so sánh.')
+            return None
         try:
-            path = self.workspace.export(self.current_page); self.notice.setText('Đã xuất PNG: ' + str(path)); return path
+            path = self.workspace.export(self.current_page)
+            self.inspector.raw_status.setText('Đã kiểm tra')
+            self.status.lock_status.setText('RAW LOCK · Đã kiểm tra')
+            self.notice.setText('Đã xuất PNG'); self.notice.setToolTip(str(path)); return path
         except Exception as exc: self._error(exc); return None

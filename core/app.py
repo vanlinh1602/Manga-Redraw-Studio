@@ -18,7 +18,7 @@ def main(tool_root=None):
     from core.ui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
     workspace = create_workspace(tool_root or Path(__file__).resolve().parent.parent)
-    window = MainWindow(workspace)
+    window = MainWindow(workspace, config_dir=Path(tool_root or Path(__file__).resolve().parent.parent) / 'config')
     app.aboutToQuit.connect(workspace.close)
     window.show()
     return app.exec()

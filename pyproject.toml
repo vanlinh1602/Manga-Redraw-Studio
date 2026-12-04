@@ -11,6 +11,9 @@ requires-python = ">=3.11"
 [tool.setuptools.packages.find]
 include = ["core", "core.*"]
 
+[tool.setuptools.package-data]
+"core.ui" = ["resources/lucide/*.svg", "resources/lucide/LICENSE", "resources/lucide/SOURCE.txt"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

@@ -138,7 +138,6 @@ class LamaFailureFlowTests(unittest.TestCase):
                     return np.full_like(crop, 128), {'actual_device':'cuda:0', 'actual_precision':'float32'}
                 with patch.object(backend, '_run_prepared', side_effect=runner):
                     window.start_clean(); window.active_job.future.result(timeout=10); window._poll()
-                window.approve_result()
                 with patch.object(Image.Image, 'save', side_effect=OSError(28, 'disk full')):
                     self.assertIsNone(window.export_current())
                 self.assertEqual(source.read_bytes(), original)

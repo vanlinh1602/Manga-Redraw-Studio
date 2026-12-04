@@ -2,8 +2,8 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản bộ PRD | 1.5 — phạm vi NVIDIA GPU trước |
-| Ngày cập nhật | 03/12/2026, múi giờ Việt Nam |
+| Phiên bản bộ PRD | 1.7 — tự xác định nhóm xử lý từ mask |
+| Ngày cập nhật | 04/12/2026, múi giờ Việt Nam |
 | Nền tảng | Windows 11 x64, GPU NVIDIA/CUDA tương thích, Python/PySide6 portable, AI local |
 | Máy tham chiếu | Intel Core i7 thế hệ 14, RAM 64 GB, RTX 4060 Ti 16 GB; không phải cấu hình bắt buộc |
 | Người quyết định sản phẩm | Chủ repository / người dùng sở hữu máy đích |
@@ -11,7 +11,7 @@
 
 ## Mục tiêu sản phẩm
 
-Bàn làm việc desktop tiếng Việt để clean/redraw truyện, ưu tiên Korean SFX và ảnh dài. Người dùng duyệt mask, chạy LaMa/FLUX trên GPU qua adapter, chọn candidate, kiểm tra rồi xuất PNG. Pixel ngoài hợp mask đã duyệt của các patch được chọn phải giữ nguyên tuyệt đối; source và output cũ không bị ghi đè. Clean CPU và máy không GPU để sau v1.
+Bàn làm việc desktop tiếng Việt để clean/redraw truyện, ưu tiên Korean SFX và ảnh dài. Người dùng đánh dấu trên mask trang và duyệt mask để chạy LaMa/FLUX trên GPU qua adapter; ứng dụng tự xác định nhóm xử lý, không yêu cầu quản lý danh sách vùng thủ công. Có thể xem kết quả trước khi xuất PNG; duyệt chất lượng thủ công không còn là điều kiện xuất. Pixel ngoài hợp mask đã duyệt của các patch được chọn phải giữ nguyên tuyệt đối; source và output cũ không bị ghi đè. Clean CPU và máy không GPU để sau v1.
 
 Các thông số FLUX Q5/Q4, VRAM, tốc độ, chất lượng và thời gian phát triển là giả thuyết hoặc mục tiêu cho đến khi có bằng chứng. PRD không chứng nhận đã benchmark trên máy đích.
 

@@ -7,6 +7,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image
 from PySide6.QtCore import Qt, QPoint, QPointF
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from core.application.workspace import Workspace
@@ -16,6 +17,107 @@ class CanvasTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+    def make_canvas(self):
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        root = Path(temp.name); source = root / 'long.png'
+        Image.new('RGB', (1000, 2000), 'white').save(source)
+        workspace = Workspace(root / 'project', root / 'exports'); self.addCleanup(workspace.close)
+        page = workspace.page(workspace.import_files([source])[0].page_id)
+        canvas = MaskCanvas(page); canvas.resize(400, 400); canvas.show(); self.addCleanup(canvas.close)
+        self.app.processEvents()
+        return page, canvas
+
+    def test_raw_view_hides_mask_and_rejects_edits_until_edit_view(self):
+        page, canvas = self.make_canvas()
+        canvas.show_original()
+        self.assertFalse(canvas._overlay.isVisible())
+        point = QPoint(200, 200)
+        QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+        self.assertFalse(page.editor.mask.any())
+        canvas.show_edit()
+        QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+        self.assertTrue(page.editor.mask.any())
+
+    def test_mask_preview_controls_preserve_data_and_raw_hides_overlay(self):
+        page, canvas = self.make_canvas()
+        page.editor.rectangle((10, 10), (20, 20)); page.save_edit()
+        before = page.editor.mask.copy()
+        revision = page.store.current_revision(page.region)
+        canvas.set_mask_opacity(0.45)
+        self.assertAlmostEqual(canvas._overlay.opacity(), 0.45)
+        canvas.set_mask_visible(False)
+        self.assertFalse(canvas._overlay.isVisible())
+        canvas.show_original()
+        canvas.set_mask_visible(True)
+        self.assertFalse(canvas._overlay.isVisible())
+        canvas.show_edit()
+        self.assertTrue(canvas._overlay.isVisible())
+        self.assertAlmostEqual(canvas._overlay.opacity(), 0.45)
+        canvas.set_mask_visible(False)
+        canvas.show_original(); canvas.show_edit()
+        self.assertFalse(canvas._overlay.isVisible())
+        np.testing.assert_array_equal(page.editor.mask, before)
+        self.assertEqual(page.store.current_revision(page.region), revision)
+
+    def test_hand_tool_pans_without_editing_even_in_raw_mode(self):
+        page, canvas = self.make_canvas()
+        canvas.horizontalScrollBar().setValue(300)
+        canvas.show_original(); canvas.tool = 'hand'
+        before = canvas.horizontalScrollBar().value()
+        QTest.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(200, 200))
+        QTest.mouseMove(canvas.viewport(), QPoint(230, 200))
+        QTest.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(230, 200))
+        self.assertNotEqual(canvas.horizontalScrollBar().value(), before)
+        self.assertFalse(page.editor.mask.any())
+
+    def test_zoom_tool_click_changes_view_without_editing(self):
+        page, canvas = self.make_canvas()
+        canvas.tool = 'zoom'
+        canvas.show_original()
+        QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(200, 200))
+        self.assertGreater(canvas.transform().m11(), 1.0)
+        QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.AltModifier, QPoint(200, 200))
+        self.assertAlmostEqual(canvas.transform().m11(), 1.0)
+        self.assertFalse(page.editor.mask.any())
+
+    def test_wheel_scrolls_and_control_wheel_zooms_incrementally(self):
+        page, canvas = self.make_canvas()
+        canvas.verticalScrollBar().setValue(500)
+        before = canvas.verticalScrollBar().value()
+        pos = QPointF(200, 200)
+        def wheel(modifiers):
+            event = QWheelEvent(pos, pos, QPoint(0, 0), QPoint(0, -120), Qt.MouseButton.NoButton,
+                                modifiers, Qt.ScrollPhase.NoScrollPhase, False)
+            QApplication.sendEvent(canvas.viewport(), event)
+        wheel(Qt.KeyboardModifier.NoModifier)
+        self.assertGreater(canvas.verticalScrollBar().value(), before)
+        self.assertEqual(canvas.transform().m11(), 1.0)
+        wheel(Qt.KeyboardModifier.ControlModifier)
+        self.assertGreater(canvas.transform().m11(), 0.25)
+        self.assertLess(canvas.transform().m11(), 1.0)
+
+    def test_space_drag_pans_without_painting(self):
+        page, canvas = self.make_canvas()
+        canvas.horizontalScrollBar().setValue(300)
+        before = canvas.horizontalScrollBar().value()
+        QTest.keyPress(canvas, Qt.Key.Key_Space)
+        QTest.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(200, 200))
+        QTest.mouseMove(canvas.viewport(), QPoint(230, 200))
+        QTest.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(230, 200))
+        QTest.keyRelease(canvas, Qt.Key.Key_Space)
+        self.assertNotEqual(canvas.horizontalScrollBar().value(), before)
+        self.assertFalse(page.editor.mask.any())
+
+    def test_fit_width_and_raw_shortcuts_preserve_mask(self):
+        page, canvas = self.make_canvas()
+        page.editor.rectangle((10, 10), (20, 20)); page.save_edit()
+        before = page.editor.mask.copy()
+        canvas.fit_width()
+        self.assertAlmostEqual(canvas.transform().m11() * canvas.scene().width(), canvas.viewport().width(), delta=2)
+        canvas.show_original()
+        canvas.undo(); canvas.grow(1)
+        np.testing.assert_array_equal(page.editor.mask, before)
 
     def test_brush_maps_to_original_pixel_at_two_zooms_and_undo(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)

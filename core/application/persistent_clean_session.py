@@ -110,3 +110,13 @@ class PersistentCleanSession:
         if len(self._store.page_regions(page)) == 1:
             return self._store.approved_composition(self._region)
         return self._store.approved_page_composition(page)
+
+    def current_composition(self):
+        """Build from current verified candidates without asserting human review.
+
+        The store checks each mask approval and revision, the original and
+        candidate hashes, and composes only within approved masks.  Return its
+        selection snapshot for export provenance as well as pixels and mask.
+        """
+        page = self._store._page_for_region(self._region)
+        return self._store.page_composition(page)

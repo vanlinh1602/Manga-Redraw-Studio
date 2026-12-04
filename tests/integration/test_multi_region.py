@@ -56,7 +56,7 @@ class MultiRegionTests(unittest.TestCase):
 
 
 class MultiRegionWorkspaceTests(unittest.TestCase):
-    def test_two_regions_can_be_created_reviewed_and_exported(self):
+    def test_two_regions_can_be_created_and_exported(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder); source = root / 'page.png'
             Image.new('RGBA', (16,16), (10,10,10,77)).save(source)
@@ -74,17 +74,18 @@ class MultiRegionWorkspaceTests(unittest.TestCase):
                 page.add_region()
                 page.editor.rectangle((5,5), (12,12)); page.save_edit(); page.session.approve_mask()
                 job = workspace.clean(page); job.future.result(timeout=10); workspace.collect(page, job)
-                page.session.approve_result()
                 output = workspace.export(page)
                 manifest = json.loads((output.parent / 'manifest.json').read_text(encoding='utf-8'))
-                self.assertEqual(manifest['m0_manifest_version'], 2)
+                self.assertEqual(manifest['m0_manifest_version'], 3)
                 self.assertEqual([entry['region_id'] for entry in manifest['pages'][0]['selected_patches']], page.regions)
                 with Image.open(output) as image: pixels = np.array(image)
                 self.assertTrue(np.all(pixels[5,5,:3] == 160))
                 self.assertTrue(np.all(pixels[...,3] == 77))
                 self.assertTrue(np.all(pixels[0,0,:3] == 10))
                 page.move_region(-1)
-                with self.assertRaises(ValueError): workspace.export(page)
+                reordered = workspace.export(page)
+                with Image.open(reordered) as image:
+                    self.assertTrue(np.all(np.array(image)[5, 5, :3] == 80))
                 self.assertEqual(page.region, page.regions[0])
                 self.assertEqual(page.regions[1], first)
             finally:

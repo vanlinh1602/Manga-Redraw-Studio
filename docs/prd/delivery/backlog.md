@@ -146,7 +146,7 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 - Phụ thuộc: TASK-008, TASK-009, TASK-010.
 - Yêu cầu: FR-012, FR-013, FR-016, FR-018, FR-024.
 - Nghiệm thu: AT-005, AT-013, AT-014, AT-017, AT-026; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
-- Kết quả cần có: Review riêng mask/kết quả; Auto rõ kế hoạch, QC hard-block; UI không chạy model main thread.
+- Kết quả cần có: Duyệt mask bắt buộc; xem chất lượng kết quả tùy chọn, không ghi đã duyệt giả; Auto rõ kế hoạch, QC kỹ thuật hard-block; UI không chạy model main thread.
 - Bằng chứng: chưa có; điền commit/PR, lệnh và môi trường kiểm tra, report/ADR khi thực hiện.
 
 <a id="task-012"></a>

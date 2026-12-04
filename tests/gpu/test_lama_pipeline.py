@@ -33,7 +33,7 @@ class LamaPipelineTests(unittest.TestCase):
                 page.editor.rectangle((60,60),(90,90)); page.save_edit(); page.session.approve_mask()
                 mask2 = page.editor.mask.copy()
                 job = workspace.clean(page); job.future.result(timeout=120); workspace.collect(page, job)
-                page.session.approve_result(); output = workspace.export(page)
+                output = workspace.export(page)
                 with Image.open(output) as image: result = np.array(image)
                 union = (mask1 != 0) | (mask2 != 0)
                 self.assertTrue(np.array_equal(result[~union], pixels[~union]))
@@ -59,7 +59,7 @@ class LamaPipelineTests(unittest.TestCase):
                 page.editor.rectangle((20,35), (1100,60)); page.save_edit()
                 mask = page.editor.mask.copy(); page.session.approve_mask()
                 job = workspace.clean(page); job.future.result(timeout=180); workspace.collect(page, job)
-                page.session.approve_result(); output = workspace.export(page)
+                output = workspace.export(page)
                 with Image.open(output) as image: result = np.array(image)
                 self.assertTrue(np.array_equal(result[mask == 0], pixels[mask == 0]))
                 self.assertTrue(np.array_equal(result[..., 3], pixels[..., 3]))
@@ -99,7 +99,6 @@ class LamaPipelineTests(unittest.TestCase):
                 window.active_job.future.result(timeout=120)
                 window._poll()
                 self.assertIsNone(window.active_job)
-                window.approve_result()
                 self.assertTrue(window.export_current().is_file())
                 app.processEvents()
             finally:
@@ -160,7 +159,6 @@ class LamaPipelineTests(unittest.TestCase):
                 job = workspace.clean(page)
                 job.future.result(timeout=120)
                 workspace.collect(page, job)
-                page.session.approve_result()
                 output = workspace.export(page)
                 with Image.open(output) as img:
                     actual = np.array(img)

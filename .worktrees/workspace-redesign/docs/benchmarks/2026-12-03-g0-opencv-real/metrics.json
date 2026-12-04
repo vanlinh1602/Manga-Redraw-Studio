@@ -1,0 +1,114 @@
+{
+  "status": "exploratory",
+  "device": "CPU",
+  "backend": "OpenCV Telea",
+  "radius": 3,
+  "context_px": 32,
+  "python": "3.12.10",
+  "opencv": "4.11.0",
+  "numpy": "2.2.6",
+  "pillow": "11.2.1",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "case_count": 5,
+  "cases": [
+    {
+      "source_sha256": "c96eefd66820b8abd64bc6d74438e01c482d7c86d7365c1df81b308175aa47f0",
+      "crop_xywh": [
+        464,
+        13736,
+        512,
+        512
+      ],
+      "crop_sha256": "c8d651a3a6e854848e4289d5afe581425129f709b67d424e56d731fda30de2bf",
+      "mask_kind": "synthetic_rectangle",
+      "inpaint_bbox": [
+        160,
+        160,
+        352,
+        352
+      ],
+      "patch_sha256": "7e38b3dcf1d7170369aed9dfc82e747add46dca54079b9a865b1e5dcfbb16a51",
+      "elapsed_ms": 22.492
+    },
+    {
+      "source_sha256": "bc8ba4c08b2783ce9d268e6c58671437bdd94b6537b71e958f8247d175b9e78c",
+      "crop_xywh": [
+        384,
+        13911,
+        512,
+        512
+      ],
+      "crop_sha256": "4554f89aee7bdc63cf4eb5fccc95a7ee3dc99a11c6cdcb08214c5f297b22bead",
+      "mask_kind": "synthetic_rectangle",
+      "inpaint_bbox": [
+        160,
+        160,
+        352,
+        352
+      ],
+      "patch_sha256": "0479f06c5970dfbc6740c365536f82adefacd5eaebf6bc561209cbbb9183e3c7",
+      "elapsed_ms": 12.229
+    },
+    {
+      "source_sha256": "f5768bd57995601e2283b0f681f024f5c2a2effbe8a84aa3b30dbd02d1d96335",
+      "crop_xywh": [
+        104,
+        12221,
+        512,
+        512
+      ],
+      "crop_sha256": "ee0d0f816ac8d607ef5e3a9d0ecb910a124ebd8790aa910530ad4f987cae06d9",
+      "mask_kind": "synthetic_rectangle",
+      "inpaint_bbox": [
+        160,
+        160,
+        352,
+        352
+      ],
+      "patch_sha256": "275e4b10fa41d2accb6d78f0c66860e398a0b2a94b7251f9b47debe386053e8f",
+      "elapsed_ms": 15.618
+    },
+    {
+      "source_sha256": "cde6a5f6441fe8e7ee66bf681a6ebbd627d109a60b8543b09b43cb1dfbc71b58",
+      "crop_xywh": [
+        104,
+        11956,
+        512,
+        512
+      ],
+      "crop_sha256": "802e37acc3aa91ebf43355810590746c9b55dc6a05c2bf63ed0dec87ce1f0320",
+      "mask_kind": "synthetic_rectangle",
+      "inpaint_bbox": [
+        160,
+        160,
+        352,
+        352
+      ],
+      "patch_sha256": "c4a4da3963da6f97b574ddb361ae703e1b13d610a1e9c661b70fc392b62dc6e4",
+      "elapsed_ms": 14.135
+    },
+    {
+      "source_sha256": "95740b6ff0d7fe519922eb81998871fa43f56cb1216e24a628f54b8814fb2497",
+      "crop_xywh": [
+        104,
+        11879,
+        512,
+        512
+      ],
+      "crop_sha256": "8e8e0f75dfb3591a7c5bf37d655f726aab61417279c0b57e23212430fd947c24",
+      "mask_kind": "synthetic_rectangle",
+      "inpaint_bbox": [
+        160,
+        160,
+        352,
+        352
+      ],
+      "patch_sha256": "b0f4307e67188565a1321be218d8827f2a9d5c60b2af54577875a4c6f4249cfa",
+      "elapsed_ms": 15.441
+    }
+  ],
+  "quality": "not_evaluated",
+  "vram": "not_run",
+  "peak_ram": "not_run",
+  "note": "Five real source crops with synthetic masks; no quality or acceptance claim."
+}

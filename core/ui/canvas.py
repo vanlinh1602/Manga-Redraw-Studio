@@ -19,6 +19,11 @@ class MaskCanvas(QGraphicsView):
         self._polygon = []
         self._panning = False
         self._pan_pos = None
+        self._space_pan = False
+        self._raw_view = False
+        self._read_only = False
+        self._view_mode = 'edit'
+        self._mask_visible = True
         self.setScene(QGraphicsScene(self))
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
@@ -31,12 +36,46 @@ class MaskCanvas(QGraphicsView):
         self._original_image = image
         self._base = self.scene().addPixmap(QPixmap.fromImage(image))
         self._overlay = self.scene().addPixmap(QPixmap())
+        self._overlay.setOpacity(0.45)
         self.scene().setSceneRect(0,0,w,h)
         self._refresh()
 
     def show_original(self):
         self._base.setPixmap(QPixmap.fromImage(self._original_image))
-        self._overlay.setVisible(True)
+        self._overlay.setVisible(False)
+        self._raw_view = True
+        self._view_mode = 'raw'
+        self._points = []
+        self._polygon = []
+
+    def show_edit(self):
+        self._base.setPixmap(QPixmap.fromImage(self._original_image))
+        self._view_mode = 'edit'
+        self._overlay.setVisible(self._mask_visible)
+        self._raw_view = False
+
+    def set_mask_visible(self, visible):
+        """Change preview visibility without modifying mask or current view mode."""
+        self._mask_visible = bool(visible)
+        self._overlay.setVisible(self._mask_visible and self._view_mode == 'edit')
+
+    @property
+    def read_only(self):
+        return self._read_only
+
+    def set_read_only(self, read_only):
+        """Lock edit commands while preserving pan and zoom for comparisons."""
+        self._read_only = bool(read_only)
+        if self._read_only:
+            self._points = []
+            self._polygon = []
+
+    def set_mask_opacity(self, opacity):
+        """Set preview opacity in [0, 1], independently of export alpha."""
+        opacity = float(opacity)
+        if not 0.0 <= opacity <= 1.0:
+            raise ValueError('Mask opacity must be between 0 and 1')
+        self._overlay.setOpacity(opacity)
 
     def show_result(self, pixels):
         pixels = np.ascontiguousarray(pixels)
@@ -45,17 +84,24 @@ class MaskCanvas(QGraphicsView):
         image = QImage(pixels.data,w,h,pixels.strides[0],fmt).copy()
         self._base.setPixmap(QPixmap.fromImage(image))
         self._overlay.setVisible(False)
+        self._raw_view = False
+        self._view_mode = 'result'
 
     def set_zoom(self, factor):
         self.setTransform(QTransform().scale(factor, factor))
         self.zoomChanged.emit(factor)
+
+    def fit_width(self):
+        self.set_zoom(self.viewport().width() / self.scene().width())
 
     def _refresh(self):
         mask = self.page.editor.mask
         h,w = mask.shape
         rgba = np.zeros((h,w,4), dtype=np.uint8)
         rgba[...,0] = 255
-        rgba[...,3] = np.where(mask, 105, 0).astype(np.uint8)
+        rgba[...,1] = 113
+        rgba[...,2] = 132
+        rgba[...,3] = np.where(mask, 255, 0).astype(np.uint8)
         image = QImage(rgba.data, w, h, rgba.strides[0], QImage.Format.Format_RGBA8888).copy()
         self._overlay.setPixmap(QPixmap.fromImage(image))
 
@@ -64,7 +110,7 @@ class MaskCanvas(QGraphicsView):
         return int(p.x() // 1), int(p.y() // 1)
 
     def _commit(self, revert=None):
-        self.show_original()
+        self.show_edit()
         try:
             self.page.save_edit()
         except Exception as exc:
@@ -76,9 +122,16 @@ class MaskCanvas(QGraphicsView):
         self.changed.emit()
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.MiddleButton:
+        if event.button() == Qt.MouseButton.MiddleButton or ((self._space_pan or self.tool == 'hand') and event.button() == Qt.MouseButton.LeftButton):
             self._panning = True
             self._pan_pos = event.position().toPoint()
+            return
+        if self.tool == 'zoom' and event.button() == Qt.MouseButton.LeftButton:
+            self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+            multiplier = 1 / 1.2 if event.modifiers() & Qt.KeyboardModifier.AltModifier else 1.2
+            self.set_zoom(max(0.05, min(16.0, self.transform().m11() * multiplier)))
+            return
+        if self._raw_view or self._read_only:
             return
         if self.tool == 'polygon' and event.button() == Qt.MouseButton.RightButton:
             if len(self._polygon) >= 3:
@@ -86,7 +139,7 @@ class MaskCanvas(QGraphicsView):
                 self._polygon = []
                 self._commit()
             return
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton and self.tool in ('brush', 'eraser', 'rectangle', 'polygon'):
             point = self._point(event)
             if self.tool == 'polygon':
                 self._polygon.append(point)
@@ -112,7 +165,7 @@ class MaskCanvas(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.MiddleButton and self._panning:
+        if event.button() in (Qt.MouseButton.MiddleButton, Qt.MouseButton.LeftButton) and self._panning:
             self._panning = False
             return
         if event.button() == Qt.MouseButton.LeftButton and self._points:
@@ -129,20 +182,48 @@ class MaskCanvas(QGraphicsView):
         super().mouseReleaseEvent(event)
 
     def wheelEvent(self, event):
-        levels = (0.25, 1.0, 4.0)
-        current = min(range(len(levels)), key=lambda i: abs(levels[i]-self.transform().m11()))
-        step = 1 if event.angleDelta().y() > 0 else -1
-        self.set_zoom(levels[max(0, min(len(levels)-1, current+step))])
-        event.accept()
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            delta = event.angleDelta().y()
+            if delta:
+                self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+                self.set_zoom(max(0.05, min(16.0, self.transform().m11() * (1.2 ** (delta / 120)))))
+            event.accept()
+        else:
+            super().wheelEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space_pan = True
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event):
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space_pan = False
+            self._panning = False
+            self.unsetCursor()
+            event.accept()
+            return
+        super().keyReleaseEvent(event)
+
+    def focusOutEvent(self, event):
+        self._space_pan = False
+        self._panning = False
+        self.unsetCursor()
+        super().focusOutEvent(event)
 
     def undo(self):
-        if self.page.editor.undo():
+        if not self._raw_view and not self._read_only and self.page.editor.undo():
             self._commit(self.page.editor.redo)
 
     def redo(self):
-        if self.page.editor.redo():
+        if not self._raw_view and not self._read_only and self.page.editor.redo():
             self._commit(self.page.editor.undo)
 
     def grow(self, radius):
+        if self._raw_view or self._read_only:
+            return
         self.page.editor.grow(radius)
         self._commit()

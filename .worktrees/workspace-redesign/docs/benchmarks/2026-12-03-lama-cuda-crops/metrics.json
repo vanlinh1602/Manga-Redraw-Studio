@@ -1,0 +1,119 @@
+{
+  "status": "smoke_only",
+  "checkpoint_sha256": "fccb7adffd53ec0974ee5503c3731c2c2f1e7e07856fd9228cdcc0b46fd5d423",
+  "config_sha256": "4fdeed49926e13b101c4dd9e193acec9e58677dfdb4ba49dd6a3a8927964e2a7",
+  "upstream_commit": "786f5936b27fb3dacd2b1ad799e4de968ea697e7",
+  "torch": "2.7.1+cu126",
+  "device": "NVIDIA GeForce RTX 4060 Ti",
+  "precision": "float32",
+  "input_shape": [
+    1,
+    3,
+    512,
+    512
+  ],
+  "mask": "synthetic 128x128 rectangle",
+  "threads": 4,
+  "load_ms": 882.469,
+  "warmups_per_case": 1,
+  "runs_per_case": 3,
+  "generator_state_keys": 989,
+  "cases": [
+    {
+      "chapter": "1",
+      "source_sha256": "c96eefd66820b8abd64bc6d74438e01c482d7c86d7365c1df81b308175aa47f0",
+      "crop_xywh": [
+        464,
+        13736,
+        512,
+        512
+      ],
+      "crop_sha256": "c8d651a3a6e854848e4289d5afe581425129f709b67d424e56d731fda30de2bf",
+      "candidate_sha256": "dd53ba25fa92ad905b2205f4982e1210992eb361e2a8d091b471c28bd7c8a3ad",
+      "outside_changed_pixels": 0,
+      "elapsed_ms": [
+        75.834,
+        61.291,
+        59.922
+      ]
+    },
+    {
+      "chapter": "2",
+      "source_sha256": "bc8ba4c08b2783ce9d268e6c58671437bdd94b6537b71e958f8247d175b9e78c",
+      "crop_xywh": [
+        384,
+        13911,
+        512,
+        512
+      ],
+      "crop_sha256": "4554f89aee7bdc63cf4eb5fccc95a7ee3dc99a11c6cdcb08214c5f297b22bead",
+      "candidate_sha256": "40f456a47ec47600f615a605d79b30a443702e4f587458cdcd5828cfdfbc2ada",
+      "outside_changed_pixels": 0,
+      "elapsed_ms": [
+        54.858,
+        50.807,
+        60.261
+      ]
+    },
+    {
+      "chapter": "3",
+      "source_sha256": "f5768bd57995601e2283b0f681f024f5c2a2effbe8a84aa3b30dbd02d1d96335",
+      "crop_xywh": [
+        104,
+        12221,
+        512,
+        512
+      ],
+      "crop_sha256": "ee0d0f816ac8d607ef5e3a9d0ecb910a124ebd8790aa910530ad4f987cae06d9",
+      "candidate_sha256": "3018fadb9de166e6f04819f6b9f6a0f7971df3b1ac8bd7640871a5349199a67a",
+      "outside_changed_pixels": 0,
+      "elapsed_ms": [
+        54.987,
+        73.683,
+        63.756
+      ]
+    },
+    {
+      "chapter": "4",
+      "source_sha256": "cde6a5f6441fe8e7ee66bf681a6ebbd627d109a60b8543b09b43cb1dfbc71b58",
+      "crop_xywh": [
+        104,
+        11956,
+        512,
+        512
+      ],
+      "crop_sha256": "802e37acc3aa91ebf43355810590746c9b55dc6a05c2bf63ed0dec87ce1f0320",
+      "candidate_sha256": "38ba08bd4c6ea0c396f6951f61b43bb51f750fe15368262fe0a8a1560476aa99",
+      "outside_changed_pixels": 0,
+      "elapsed_ms": [
+        60.636,
+        60.755,
+        59.017
+      ]
+    },
+    {
+      "chapter": "5",
+      "source_sha256": "95740b6ff0d7fe519922eb81998871fa43f56cb1216e24a628f54b8814fb2497",
+      "crop_xywh": [
+        104,
+        11879,
+        512,
+        512
+      ],
+      "crop_sha256": "8e8e0f75dfb3591a7c5bf37d655f726aab61417279c0b57e23212430fd947c24",
+      "candidate_sha256": "45de70b987ce425f95d26bcd452fe2a7e4a906fea932636ad8eb663bb835a89f",
+      "outside_changed_pixels": 0,
+      "elapsed_ms": [
+        60.931,
+        56.442,
+        58.397
+      ]
+    }
+  ],
+  "finite": true,
+  "sanitized_checkpoint_sha256": "cd21d87abf8d2a522bce1692f376480d10fa77ceee0a5c342c8cce3a0961f782",
+  "quality": "not_run",
+  "peak_torch_allocated_bytes": 454728704,
+  "peak_torch_reserved_bytes": 614465536,
+  "portable": "not_run"
+}

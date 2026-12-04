@@ -2,6 +2,14 @@
 
 [Quản lý tài liệu](README.md) · [PRD](../../PRD.md)
 
+## 1.7 — 04/12/2026
+
+- Theo yêu cầu chủ sản phẩm, luồng UI dùng một mask trang và tự nhóm các phần gần nhau thay cho danh sách quản lý vùng thủ công. Policy thử nghiệm 1, preset LaMa v2 và quy tắc tương thích được ghi tại [ADR-0007](../adr/0007-automatic-mask-grouping.md). Approved mask, RAW LOCK, GPU tuần tự, invalidation và no-overwrite không thay đổi; chưa tuyên bố gate pass hay chất lượng grouping đã được benchmark.
+
+## 1.6 — 04/12/2026
+
+- Theo yêu cầu chủ sản phẩm, không bắt buộc duyệt chất lượng kết quả trước xuất; review là tùy chọn và không được ghi nhận giả. Giữ duyệt mask, QC kỹ thuật, RAW LOCK, no-overwrite và cách ly kết quả cũ. Cập nhật FR-018 và AT-013/017/032; manifest M0 mới là v3 với `quality_review_status: not_checked`, giữ dữ liệu approval và manifest v1/v2 lịch sử. Không thay ngưỡng đánh giá holdout, không tuyên bố gate pass. Xem ADR-0006.
+
 ## Bổ sung thử nghiệm — 04/12/2026
 
 - Store M0 version 5 thử nghiệm approval toàn trang nhiều region và manifest nhiều patch version 2; giữ đường đọc approval một region cũ, không thay phạm vi gate.

@@ -15,7 +15,7 @@ class WindowFlowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls): cls.app = QApplication.instance() or QApplication([])
 
-    def test_open_edit_clean_review_export(self):
+    def test_open_edit_clean_export_without_result_review(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
         root = Path(temp.name); source = root / 'han.png'
         img = np.full((700,450,3), 180, np.uint8); img[6:8,6:8] = 0
@@ -33,7 +33,7 @@ class WindowFlowTests(unittest.TestCase):
         while window.active_job is not None and time.monotonic() < deadline:
             self.app.processEvents(); time.sleep(0.01)
         self.assertIsNone(window.active_job)
-        window.approve_result()
+        self.assertFalse(hasattr(window.inspector, 'review_button'))
         output = window.export_current()
         self.assertTrue(output.is_file())
         with Image.open(output) as result:
@@ -60,7 +60,7 @@ class WindowFlowTests(unittest.TestCase):
         self.assertEqual(page.editor.mask[1,1], 255)
         self.assertEqual(page.editor.mask[8,8], 0)
 
-    def test_two_regions_require_page_review_and_show_overlap_warning(self):
+    def test_two_regions_export_without_review_and_show_overlap_warning(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
         root = Path(temp.name); source = root/'test.png'
         Image.new('RGB',(16,16),'white').save(source)
@@ -75,11 +75,9 @@ class WindowFlowTests(unittest.TestCase):
         page.editor.rectangle((5,5),(12,12)); page.save_edit(); window.approve_mask()
         window.start_clean(); window.active_job.future.result(timeout=10); window._poll()
         self.assertIn('chồng nhau', window.notice.text())
-        self.assertIsNone(window.export_current())
-        window.approve_result()
         self.assertTrue(window.export_current().is_file())
         window.move_region(-1)
-        self.assertIsNone(window.export_current())
+        self.assertTrue(window.export_current().is_file())
 
     def test_preview_error_remains_visible_after_worker_finishes(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
@@ -117,6 +115,25 @@ class WindowFlowTests(unittest.TestCase):
         self.assertNotIn('MASK_NOT_APPROVED', window.notice.text())
         self.assertIn('mask', window.notice.text().lower())
         self.assertIsNone(window.active_job)
+
+    def test_clean_approves_current_mask_and_visibility_is_preview_only(self):
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        root = Path(temp.name); source = root/'test.png'
+        Image.new('RGB', (16,16), 'white').save(source)
+        def backend(image, mask):
+            return (0,0,16,16), np.zeros((16,16,3), np.uint8)
+        workspace = Workspace(root/'project',root/'exports', backend); self.addCleanup(workspace.close)
+        window = MainWindow(workspace); self.addCleanup(window.close)
+        window.open_paths([source]); page = window.current_page
+        page.editor.rectangle((1,1),(4,4)); page.save_edit()
+        window.start_clean(); window.active_job.future.result(timeout=10); window._poll()
+        self.assertTrue(workspace.store.load_mask(page.region, workspace.store.current_revision(page.region)).approved)
+        window._toggle_layer_visibility(page.region)
+        self.assertEqual(workspace.preview_visible(page, set())[1,1,0], 255)
+        self.assertIsNone(window.export_current())
+        self.assertIn('hiện tất cả', window.notice.text())
+        window._toggle_layer_visibility(page.region)
+        self.assertEqual(workspace.preview_visible(page, {page.region})[1,1,0], 0)
 
     def test_approve_empty_mask_shows_actionable_message(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)

@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image
 from core.application.backend_request import InpaintRequest
 from core.image_core.crop import make_crop_plan, prepare_crop
+from core.image_core.mask_partition import partition_mask
 from core.engines.lama_crop import infer_crop
 from core.engines.lama_cuda import CudaRunner
 from core.engines.lama_tiling import infer_tiled
@@ -20,7 +21,9 @@ from core.infrastructure.lama_checkpoint import CHECKPOINT_SHA256
 from core.infrastructure.lama_registry import validate_model
 
 _GPU_LEASE = threading.RLock()
-_ADAPTER_VERSION = '0.2'
+_ADAPTER_VERSION = '0.3'
+_GROUPING_VERSION = 1
+_GROUPING_GAP = 16
 
 
 @dataclass(frozen=True)
@@ -138,9 +141,10 @@ class LamaBackend:
             crop_plan=crop_plan,
             crop_image_ref=prefix + '/crop.png', inference_mask_ref=prefix + '/mask.png',
             backend_id='lama.big_places2', model_id='big-lama', model_sha256=CHECKPOINT_SHA256,
-            workflow_id=None, workflow_sha256=None, preset_id='lama-m0', preset_version=1,
+            workflow_id=None, workflow_sha256=None, preset_id='lama-m0', preset_version=2,
             resolved_parameters={'device':'cuda:0', 'precision':'float32', 'crop_sha256':hashes[0],
-                                 'inference_mask_sha256':hashes[1]}, seed=None, timeout_s=self.timeout_s,
+                                 'inference_mask_sha256':hashes[1],
+                                 'grouping_version':_GROUPING_VERSION, 'grouping_gap_px':_GROUPING_GAP}, seed=None, timeout_s=self.timeout_s,
             output_temp_dir=prefix + '/result')
 
     def _request(self, request):
@@ -158,11 +162,17 @@ class LamaBackend:
         params = data['resolved_parameters']
         if (data['backend_id'] != 'lama.big_places2' or data['model_id'] != 'big-lama'
                 or data['model_sha256'] != CHECKPOINT_SHA256 or data['workflow_id'] is not None
-                or data['preset_id'] != 'lama-m0' or data['preset_version'] != 1
+                or data['preset_id'] != 'lama-m0' or data['preset_version'] not in (1, 2)
                 or data['seed'] is not None or params.get('device') != 'cuda:0'
                 or params.get('precision') != 'float32'
-                or set(params) != {'device', 'precision', 'crop_sha256', 'inference_mask_sha256'}):
+                or set(params) != ({'device', 'precision', 'crop_sha256', 'inference_mask_sha256'}
+                    if data['preset_version'] == 1 else
+                    {'device', 'precision', 'crop_sha256', 'inference_mask_sha256', 'grouping_version', 'grouping_gap_px'})):
             raise ValueError('INPUT_INVALID: unsupported preset')
+        if data['preset_version'] == 2 and (type(params['grouping_version']) is not int
+                or params['grouping_version'] != _GROUPING_VERSION
+                or type(params['grouping_gap_px']) is not int or params['grouping_gap_px'] != _GROUPING_GAP):
+            raise ValueError('INPUT_INVALID: unsupported grouping policy')
         for key in ('crop_sha256', 'inference_mask_sha256'):
             if not isinstance(params[key], str) or len(params[key]) != 64 or any(c not in '0123456789abcdef' for c in params[key]):
                 raise ValueError('INPUT_INVALID: input hash')
@@ -253,6 +263,98 @@ class LamaBackend:
         finally:
             _GPU_LEASE.release()
 
+    def _run_groups(self, arrays, plan, handle, timeout_s):
+        """Infer each group from an unmodified source crop and merge only mask pixels."""
+        left, top, _, _ = plan['pad_ltrb']
+        width, height = plan['source_crop_wh']
+        original = arrays[0][top:top + height, left:left + width]
+        mask = arrays[1][top:top + height, left:left + width]
+        parts = partition_mask(mask, gap=_GROUPING_GAP)
+        if not parts:
+            raise ValueError('INPUT_INVALID: empty mask')
+        output = arrays[0].copy()
+        coverage = np.zeros(mask.shape, dtype=np.uint8)
+        records, tiles, actual_records = [], [], []
+        source_x, source_y = plan['bbox_source'][:2]
+
+        def check_cancel():
+            with self._lock:
+                if handle.cancelled:
+                    raise ValueError('CANCELLED')
+                if handle.timed_out or time.monotonic() - handle.submitted_at >= timeout_s:
+                    handle.timed_out = True
+                    raise ValueError('TIMEOUT')
+
+        if not _GPU_LEASE.acquire(blocking=False):
+            raise RuntimeError('BACKEND_UNAVAILABLE: GPU busy')
+        try:
+            for part in parts:
+                check_cancel()
+                px0, py0, px1, py1 = part.bbox
+                if (not (0 <= px0 < px1 <= width and 0 <= py0 < py1 <= height)
+                        or not isinstance(part.mask, np.ndarray) or part.mask.dtype != np.uint8
+                        or part.mask.shape != (py1 - py0, px1 - px0)
+                        or not np.all((part.mask == 0) | (part.mask == 255))):
+                    raise ValueError('INPUT_INVALID: grouping output')
+                allowed = part.mask == 255
+                if not allowed.any() or np.any(coverage[py0:py1, px0:px1][allowed]):
+                    raise ValueError('INPUT_INVALID: overlapping groups')
+                coverage[py0:py1, px0:px1][allowed] = 255
+                x0, y0 = max(0, px0 - 32), max(0, py0 - 32)
+                x1, y1 = min(width, px1 + 32), min(height, py1 + 32)
+                source = np.ascontiguousarray(original[y0:y1, x0:x1])
+                ph = (-source.shape[0]) % 8; pw = (-source.shape[1]) % 8
+                group_image = np.pad(source, ((0, ph), (0, pw), (0, 0)), mode='edge')
+                group_mask = np.zeros(group_image.shape[:2], dtype=np.uint8)
+                group_mask[py0-y0:py1-y0, px0-x0:px1-x0] = part.mask
+                started = time.monotonic(); group_tiles = []; group_actual = []
+
+                def run_tile(crop, crop_mask):
+                    check_cancel()
+                    tile_start = time.monotonic()
+                    value, actual = self._run_prepared(crop, crop_mask)
+                    group_actual.append(actual)
+                    group_tiles.append({'duration_s': time.monotonic() - tile_start,
+                        'actual_device': actual.get('actual_device'), 'actual_precision': actual.get('actual_precision'),
+                        'output_pixel_sha256': hashlib.sha256(value.tobytes()).hexdigest() if isinstance(value, np.ndarray) else None})
+                    return value
+
+                if max(group_image.shape[:2]) > 1024:
+                    patch, tile_boxes = infer_tiled(group_image, group_mask, run_tile, check_cancel=check_cancel)
+                    for tile, metrics in zip(tile_boxes, group_tiles):
+                        tx0, ty0, tx1, ty1 = tile['bbox']
+                        tile.update(metrics)
+                        tile['bbox_source'] = [source_x + x0 + tx0, source_y + y0 + ty0,
+                                               source_x + min(x1, x0 + tx1), source_y + min(y1, y0 + ty1)]
+                        tiles.append(tile)
+                else:
+                    patch = run_tile(group_image, group_mask)
+                if not isinstance(patch, np.ndarray) or patch.dtype != np.uint8 or patch.shape != group_image.shape:
+                    raise ValueError('OUTPUT_INVALID: group patch')
+                if not group_actual or any(item != group_actual[0] for item in group_actual):
+                    raise ValueError('OUTPUT_INVALID: inconsistent group device')
+                actual_records.append(group_actual[0])
+                target = output[top + py0:top + py1, left + px0:left + px1]
+                local = patch[py0-y0:py1-y0, px0-x0:px1-x0]
+                target[allowed] = local[allowed]
+                records.append({'mask_bbox_source': [source_x + px0, source_y + py0, source_x + px1, source_y + py1],
+                    'bbox_source': [source_x + x0, source_y + y0, source_x + x1, source_y + y1],
+                    'mask_pixel_sha256': hashlib.sha256(part.mask.tobytes()).hexdigest(),
+                    'output_pixel_sha256': hashlib.sha256(local[allowed].tobytes()).hexdigest(),
+                    'model_input_wh': [group_image.shape[1], group_image.shape[0]],
+                    'pad_ltrb': [0, 0, pw, ph], 'duration_s': time.monotonic() - started,
+                    'actual_device': group_actual[0].get('actual_device'),
+                    'actual_precision': group_actual[0].get('actual_precision'),
+                    'tiles': tile_boxes if max(group_image.shape[:2]) > 1024 else []})
+            check_cancel()
+        finally:
+            _GPU_LEASE.release()
+        if not np.array_equal(coverage, mask):
+            raise ValueError('INPUT_INVALID: grouping coverage')
+        if any(item != actual_records[0] for item in actual_records[1:]):
+            raise ValueError('OUTPUT_INVALID: inconsistent group device')
+        return output, actual_records[0], tiles, records
+
     def _execute_request(self, request, data, handle):
         start = time.monotonic()
         arrays = []
@@ -280,8 +382,10 @@ class LamaBackend:
                 or (left and mask[:, :left].any()) or (right and mask[:, -right:].any())):
             raise ValueError('INPUT_INVALID: padded mask')
         w, h = data['crop_plan']['model_input_wh']
-        tiles = []
-        if max(w, h) > 1024:
+        tiles, groups = [], []
+        if data['preset_version'] == 2:
+            patch, actual, tiles, groups = self._run_groups(arrays, data['crop_plan'], handle, data['timeout_s'])
+        elif max(w, h) > 1024:
             actual_records = []
             tile_metrics = []
             def check_cancel():
@@ -347,7 +451,7 @@ class LamaBackend:
                       'workflow_sha256': None, 'resolved_parameters': data['resolved_parameters'],
                       'requested_device': 'cuda:0', 'requested_precision': 'float32',
                       'requested_seed': None, 'actual_seed': None, 'duration_s': time.monotonic() - start,
-                      'tiles': tiles, 'warnings': warnings, **actual}
+                      'tiles': tiles, 'groups': groups, 'warnings': warnings, **actual}
         return PatchResult(candidate, path.relative_to(self.root).as_posix(), digest,
                            (width, height), data['crop_plan'], provenance, tuple(warnings))
 

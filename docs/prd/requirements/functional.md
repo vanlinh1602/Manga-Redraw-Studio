@@ -10,7 +10,7 @@ Mỗi ID dưới đây có test tại [acceptance tests](../quality/acceptance-t
 | FR-002 | V1/P1 | Import ZIP/CBZ an toàn; natural sort theo path tương đối, tie-break ổn định; không đọc file thực thi hay liên kết | AT-003 |
 | FR-003 | M0/P0 | Tạo project tự chứa, copy source không sửa đổi; lưu baseline, hash, kích thước, thứ tự và nguồn gốc import | AT-001, AT-020 |
 | FR-004 | M1/P0 | Detector adapter đề xuất bbox/polygon/mask và confidence nếu có; ưu tiên SFX Hàn; không tự duyệt | AT-004, AT-027 |
-| FR-005 | M0/P0 | Editor brush/eraser, rectangle/polygon, zoom/pan, grow và undo/redo; tọa độ ảnh gốc | AT-005 |
+| FR-005 | M0/P0 | Editor brush/eraser, rectangle/polygon, zoom/pan, grow và undo/redo; tọa độ ảnh gốc. Luồng chuẩn chỉnh một mask trang, không yêu cầu quản lý danh sách vùng thủ công; tự xác định nhóm xử lý theo policy có version | AT-005, AT-010, AT-012 |
 | FR-006 | M0/P0 | Duyệt mask có revision/hash; sửa mask làm mất approval và vô hiệu hóa candidate/QC phụ thuộc | AT-006, AT-022 |
 | FR-007 | Hoãn sau v1 | OpenCV adapter chạy crop ở CPU, thống nhất mask polarity, trả patch đúng contract; giữ ID và định nghĩa lịch sử | AT-007 (hoãn) |
 | FR-008 | M0/P0 | LaMa adapter load đúng checkpoint/hash, chạy NVIDIA GPU, không phụ thuộc UI; thiếu model/GPU báo có cách khắc phục, không fallback CPU ngầm | AT-008, AT-018, AT-032 |
@@ -23,9 +23,9 @@ Mỗi ID dưới đây có test tại [acceptance tests](../quality/acceptance-t
 | FR-015 | V1/P0 | Checkpoint bền vững, resume sau crash; kết quả đến muộn/revision cũ không được tự áp dụng | AT-016, AT-022 |
 | FR-016 | M0/P0 | QC kỹ thuật: source hash, dimension/mode, ngoài mask, alpha, integrity của artifact; fail chặn xuất | AT-011, AT-017 |
 | FR-017 | V1/P1 | QC chữ sót và seam là cảnh báo; detector không thấy chữ không đồng nghĩa sạch; thiếu OCR báo not_run | AT-017, AT-027 |
-| FR-018 | M0/P0 | Duyệt kết quả riêng với duyệt mask; mặt/tay/tóc và FLUX luôn cần người xem; lưu accepted/rejected và ghi chú | AT-013, AT-017, AT-032 |
+| FR-018 | M0/P0 | Xem và đánh giá chất lượng kết quả là tùy chọn, độc lập với duyệt mask; không yêu cầu chấp thuận kết quả để xuất candidate hiện hành hợp lệ. Không ghi kết quả chưa đánh giá thành đã được người dùng duyệt | AT-013, AT-017, AT-032 |
 | FR-019 | M0/P0 | Xuất PNG lossless đúng W/H; tên stem và path tương đối; run folder mới, không overwrite; decode lại và QC trước công bố | AT-021, AT-023 |
-| FR-020 | V1/P0 | Xuất manifest + QC JSON/CSV kèm PNG, báo đủ trang bị skip/fail/chưa duyệt; partial run phải ghi rõ | AT-021 |
+| FR-020 | V1/P0 | Xuất manifest + QC JSON/CSV kèm PNG, báo đủ trang bị skip/fail/chưa sẵn sàng và trạng thái review khi có; partial run phải ghi rõ | AT-021 |
 | FR-021 | M1/P0 | Save/open project, tự lưu thao tác đã commit; migration có backup/transaction; schema mới hơn chỉ mở read-only hoặc từ chối | AT-020 |
 | FR-022 | M0/P0 | Preset/model registry có version, checksum, license, capabilities; thiếu model không tự tải từ mạng khi inference | AT-018, AT-024 |
 | FR-023 | V1/P0 | Launcher portable một thao tác, không cần Python hệ thống, không cửa sổ CMD thường trực, diagnostics không lộ ảnh | AT-024, AT-025 |

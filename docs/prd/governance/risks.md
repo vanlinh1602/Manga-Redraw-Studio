@@ -7,7 +7,7 @@
 | ID | Rủi ro | Phòng ngừa / bằng chứng cần có | Chủ trách nhiệm |
 |---|---|---|---|
 | RISK-01 | Korean SFX detector bỏ sót chữ hoặc nhận nhầm nét vẽ | Corpus holdout, manual mask, không auto-approve, báo recall/precision theo nhóm | AI/QC |
-| RISK-02 | AI bịa nét mặt/tay/tóc, sai ý tác giả | Candidate/reject, review 100% vùng rủi ro, không hứa khôi phục đúng nét bị che | Chủ sản phẩm + AI |
+| RISK-02 | AI bịa nét mặt/tay/tóc, sai ý tác giả; kết quả chưa review có thể được xuất | Cho phép xem/so sánh, cảnh báo vùng rủi ro và ghi trạng thái review thực; không hứa khôi phục đúng nét bị che | Chủ sản phẩm + AI |
 | RISK-03 | Grow/blur/stitch làm đổi vùng ngoài mask | Quyền ghi A nhị phân, clip sau mọi transform, QC PNG sau decode, export hard block | Core/QC |
 | RISK-04 | FLUX toàn pipeline vượt 16 GB hoặc quá chậm | G0 đo encoder/VAE/sampling/offload, một GPU lease, preset đã đo, giới hạn retry | Backend |
 | RISK-05 | Ảnh dài/archive làm cạn RAM/SSD | Cap, lazy preview, crop/tile, memory budget, stress và disk-full test | Storage/QC |

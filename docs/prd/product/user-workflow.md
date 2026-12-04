@@ -6,16 +6,16 @@
 
 1. Mở launcher, xem tình trạng model/driver/dung lượng; thiếu thành phần thì báo chính xác, vẫn cho mở project và chỉnh mask nếu có thể.
 2. Tạo project trong thư mục portable; kéo thả ảnh/thư mục/ZIP/CBZ. Hiện thứ tự, tên, kích thước và lỗi từng file trước khi chạy.
-3. Detector đề xuất vùng thoại/SFX; người dùng thêm vùng bị sót và xóa vùng nhận nhầm nét vẽ. Có thể bỏ detector và vẽ mask ngay.
-4. Xem mask ở 100%/overlay, chọn grow/biên, duyệt từng vùng hoặc duyệt rõ danh sách vùng đang chọn. Không có “duyệt tất cả” ngầm từ việc bấm Batch.
-5. Chọn Clean/LaMa, Redraw/FLUX hoặc Auto. Xem kế hoạch vùng nào dùng backend nào trước khi chạy.
-6. Xử lý crop; hiển thị tiến độ thật theo trang/vùng/bước nếu backend có. Tạo candidate, so trước/sau, thử seed khác khi cần.
-7. Người dùng chọn candidate, QC kỹ thuật chạy tự động, QC chữ sót và cảnh báo chi tiết khó dẫn đến danh sách cần duyệt. Vùng mặt/tay/tóc quan trọng phải review thủ công.
-8. Duyệt kết quả của trang, xuất PNG vào run folder mới; nhận báo cáo accepted/skipped/failed/needs_review. Đóng và mở lại tiếp tục được.
+3. Detector đề xuất vùng thoại/SFX khi sẵn sàng; người dùng có thể vẽ, thêm hoặc xóa mask trực tiếp trên trang mà không tạo vùng thủ công.
+4. Xem mask trang ở 100%/overlay, chọn grow/biên và duyệt snapshot trước inference. Clean M0 chốt mask hiện tại khi người dùng nhấn chạy; Batch không tự duyệt các mask chưa được người dùng chọn.
+5. Chọn Clean/LaMa, Redraw/FLUX hoặc Auto khi các backend tương ứng sẵn sàng. Tự xác định nhóm xử lý từ mask đã duyệt theo policy version; hiển thị kế hoạch và tiến độ thật khi khả dụng.
+6. Xử lý crop nhóm tuần tự; mỗi nhóm lấy ảnh gốc, không công bố candidate dở dang. Tạo candidate, so trước/sau, thử seed khác khi cần.
+7. Người dùng chọn candidate, QC kỹ thuật chạy tự động; QC chữ sót và cảnh báo chi tiết khó được hiển thị khi có. Xem chất lượng là tùy chọn; nên kiểm tra vùng mặt/tay/tóc và FLUX vì có thể xuất hiện sai lệch.
+8. Xuất candidate hiện hành đủ điều kiện vào run folder PNG mới, không cần duyệt chất lượng; nhận báo cáo xuất, skipped/failed và trạng thái review thực tế. Đóng và mở lại tiếp tục được khi tính năng project đã sẵn sàng.
 
 ## Bố cục yêu cầu
 
-Thanh trái: danh sách trang, thumbnail lazy-load, lọc trạng thái/lỗi. Giữa: canvas pan/zoom, fit width, 100%, trước/sau/đường chia, mask overlay, kiểm tra seam. Thanh phải: mask/crop, backend/preset, candidate, nút duyệt và kết quả QC. Dưới: queue, trạng thái GPU/RAM, thông báo có hành động sửa.
+Thanh trái: danh sách trang, thumbnail lazy-load, lọc trạng thái/lỗi. Giữa: canvas pan/zoom, fit width, 100%, trước/sau/đường chia, mask overlay, kiểm tra seam. Thanh phải: mask/crop, backend/preset, candidate, duyệt mask và kết quả QC. Dưới: queue, trạng thái GPU/RAM, thông báo có hành động sửa.
 
 Các thao tác cọ vẽ/xóa, polygon/rectangle, undo/redo, lưu và hủy phải có nhãn tiếng Việt và phím tắt. Thay đổi zoom không làm đổi tọa độ mask. Trạng thái không chỉ biểu đạt bằng màu. Hiển thị kích thước gốc và pixel đang trỏ; không gọi preview đã resize là RAW.
 

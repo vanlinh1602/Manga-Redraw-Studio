@@ -12,6 +12,7 @@ from core.application.import_pages import import_paths
 from core.application.persistent_clean_session import PersistentCleanSession
 from core.image_core.export_png import export_png
 from core.image_core.mask_editor import MaskEditor
+from core.image_core.compositor import Patch, compose
 from core.infrastructure.project_store import ProjectStore
 
 class Page:
@@ -108,11 +109,35 @@ class Workspace:
             return self.store.candidate_preview(page.region)
         return self.store.page_composition(page.page_id)[0]
 
+    def preview_visible(self, page, visible_regions):
+        """Compose available visible candidates for comparison, without changing export state."""
+        original = self.store.baseline_for_region(page.region)
+        height, width = original.shape[:2]
+        patches = []
+        for order, region in enumerate(page.regions):
+            if region not in visible_regions:
+                continue
+            try:
+                result = self.store.candidate_preview(region)
+                mask = self.store.load_mask(region, self.store.current_revision(region)).pixels
+            except ValueError as exc:
+                if str(exc) == 'No current candidate':
+                    continue
+                raise
+            patches.append(Patch(region, order, (0, 0, width, height), result[:, :, :3], mask))
+        return compose(original, patches)[0]
+
     def export(self, page):
-        result, mask = page.session.approved_composition()
+        result, mask, selected = page.session.current_composition()
         original = self.store.baseline_for_region(page.region)
         with Image.open(self.store.page_source_path(page.page_id)) as source:
             icc = source.info.get('icc_profile')
+        selected_with_provenance = []
+        for item in selected:
+            provenance = self.store.candidate_provenance(item['region_id'])
+            if self.store._candidate(item['region_id'])[0] != item['candidate_id']:
+                raise ValueError('STALE_REVISION')
+            selected_with_provenance.append(dict(item, provenance=provenance))
         run = self.export_root / str(uuid4())
         run.mkdir(parents=True, exist_ok=False)
         relative = Path(page.name)
@@ -139,17 +164,15 @@ class Workspace:
                               'composition_pixel_sha256': sha256(result.tobytes()).hexdigest(),
                               'mask_union_sha256': sha256(mask.tobytes()).hexdigest(),
                               'outside_changed_pixels': 0,
-                              'icc_preserved': True})
-                if len(page.regions) == 1:
-                    entry['selected_patch_provenance'] = self.store.candidate_provenance(page.region)
-                else:
-                    _, _, selected = self.store.page_composition(page.page_id)
-                    entry['selected_patches'] = [dict(item, provenance=self.store.candidate_provenance(item['region_id']))
-                                                 for item in selected]
+                              'icc_preserved': True,
+                              'quality_review_status': 'not_checked',
+                              'selected_patches': selected_with_provenance})
+                if len(selected_with_provenance) == 1:
+                    entry['selected_patch_provenance'] = selected_with_provenance[0]['provenance']
             if item.error:
                 entry['reason'] = item.error
             pages.append(entry)
-        manifest = {'m0_manifest_version': 2 if len(page.regions) > 1 else 1, 'state': 'completed' if len(pages) == 1 and pages[0]['status'] == 'exported' else 'partial', 'pages': pages}
+        manifest = {'m0_manifest_version': 3, 'state': 'completed' if len(pages) == 1 and pages[0]['status'] == 'exported' else 'partial', 'pages': pages}
         with (run / 'manifest.json').open('x', encoding='utf-8', newline='\n') as stream:
             json.dump(manifest, stream, ensure_ascii=False, indent=2)
             stream.flush()
