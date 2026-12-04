@@ -4,6 +4,8 @@
 **Platform:** Windows desktop, PySide6 · **Language:** Vietnamese  
 **Reference:** `PRD.md` (product requirements), `AGENTS.md` (repository rules), `Manga_Redraw_Studio_UI.html` (visual/interaction prototype).
 
+**Product update 04/12/2026:** The inspector includes a compact “Mark trên trang” list derived from the page mask. Users check one or more marks for selective Clean and select a row to inspect its location or RAW/result comparison. The main Clean action processes all marks when none are checked. Preserve valid results of unchanged marks and keep unprocessed pixels RAW. See [ADR-0008](docs/adr/0008-selective-mark-clean.md) for grouping, compatibility and current limitations. This updates the prototype's region-management interaction without restoring manual region management or mandatory result review.
+
 ## 1. Design objective
 
 Create a compact, professional image-editing workspace inspired by Photoshop, Krita and Affinity Photo interaction patterns; do not copy their brand or assets. Editing tools use recognizable outline icons rather than persistent text labels. The canvas is the dominant surface; no oversized hero panels, giant cards, permanent AI chat, or repeated buttons. Keep small text labels where they communicate essential values, filenames, statuses, error messages or model names. Vietnamese tooltips and accessible names are mandatory for every icon-only action.

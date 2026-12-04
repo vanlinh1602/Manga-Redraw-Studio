@@ -22,6 +22,7 @@
 | DEC-014 | G0–G4 tập trung Windows NVIDIA GPU; Clean CPU và máy không GPU/NVIDIA để sau v1 | Chủ sản phẩm chấp nhận 03/12/2026; [ADR-0003](../../adr/0003-nvidia-gpu-first.md) |
 | DEC-015 | Duyệt chất lượng kết quả là tùy chọn, xuất candidate hiện hành phải qua QC kỹ thuật và không ghi approval giả | Chủ sản phẩm yêu cầu 04/12/2026; [ADR-0006](../../adr/0006-optional-result-review.md); duyệt mask và RAW LOCK không thay đổi |
 | DEC-016 | UI dùng một mask trang và tự nhóm vùng xử lý; policy grouping thử nghiệm có version, không nới mask đã duyệt | Theo yêu cầu chủ sản phẩm 04/12/2026; [ADR-0007](../../adr/0007-automatic-mask-grouping.md); chưa có benchmark chất lượng |
+| DEC-017 | Chọn và Clean mark riêng, giữ kết quả hợp lệ của mark không đổi | Theo yêu cầu chủ sản phẩm 04/12/2026; [ADR-0008](../../adr/0008-selective-mark-clean.md); chưa nghiệm thu GPU/hiệu năng |
 
 Ngưỡng quality đã được chủ sản phẩm chốt trước holdout tại [ADR-0002](../../adr/0002-korean-sfx-quality-thresholds.md); kết quả chất lượng vẫn chưa đo. Quyết định chưa chốt: runtime Python/dependency versions và lock tool (spike G0); checkpoint LaMa/detector/FLUX, quantization/workflow (benchmark + license G0/G3); quyền phát hành code/model (release owner trước packaging); tile sizes và memory limits tối ưu (đo G0/G4). Không chờ các việc này để viết/test core RAW LOCK.
 

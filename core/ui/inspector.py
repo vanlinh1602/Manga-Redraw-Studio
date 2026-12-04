@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.ui.icons import icon
+from core.ui.mark_panel import MarkPanel
 
 
 class MaskSwitch(QCheckBox):
@@ -134,7 +135,7 @@ class Inspector(QWidget):
         self.clean_button = QPushButton('Clean vùng chọn')
         self.clean_button.setObjectName('primary')
         self.clean_button.setIcon(icon('spark', '#17200f'))
-        self.clean_button.setToolTip('Duyệt mask hiện tại và chạy Clean LaMa GPU')
+        self.clean_button.setToolTip('Clean các mark đã chọn; nếu chưa chọn, Clean tất cả')
         redraw.content.addWidget(self.clean_button)
         self.cancel_button = QPushButton('Hủy tác vụ')
         self.cancel_button.setToolTip('Yêu cầu hủy tác vụ đang chạy')
@@ -170,6 +171,11 @@ class Inspector(QWidget):
         # Keep legacy controls addressable for old sessions, but new work uses
         # a single page mask and groups it automatically inside the backend.
         regions.hide()
+
+        marks = CollapsibleSection('Mark trên trang')
+        self.mark_panel = MarkPanel()
+        marks.content.addWidget(self.mark_panel)
+        layout.addWidget(marks)
 
         raw = CollapsibleSection('RAW LOCK', glyph='lock')
         layout.addWidget(raw)

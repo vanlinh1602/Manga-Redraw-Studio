@@ -80,9 +80,9 @@ def build_workspace(window):
         button.setToolTip('So sánh RAW với kết quả hiện tại (C)')
         button.toggled.connect(window._toggle_compare)
 
-    for key, callback in [('open', window.open_dialog), ('undo', lambda: window.canvas and window.canvas.undo()), ('redo', lambda: window.canvas and window.canvas.redo()), ('redraw', window.start_clean), ('export', window.export_current)]:
+    for key, callback in [('open', window.open_dialog), ('undo', lambda: window.canvas and window.canvas.undo()), ('redo', lambda: window.canvas and window.canvas.redo()), ('redraw', window.clean_from_ui), ('export', window.export_current)]:
         window.options.buttons[key].clicked.connect(callback)
-    for control, callback in [(window.inspector.add_button, window.add_region), (window.inspector.up_button, lambda: window.move_region(-1)), (window.inspector.down_button, lambda: window.move_region(1)), (window.inspector.clean_button, window.start_clean), (window.inspector.cancel_button, window.cancel_clean)]:
+    for control, callback in [(window.inspector.add_button, window.add_region), (window.inspector.up_button, lambda: window.move_region(-1)), (window.inspector.down_button, lambda: window.move_region(1)), (window.inspector.clean_button, window.clean_from_ui), (window.inspector.cancel_button, window.cancel_clean)]:
         control.clicked.connect(callback)
     window.raw_button = window.document_bar.buttons['raw']; window.raw_button.toggled.connect(window._set_raw_view)
     window.document_bar.buttons['minus'].clicked.connect(lambda: window._zoom_by(1 / 1.2))
@@ -99,7 +99,7 @@ def build_workspace(window):
     window.setStyleSheet(stylesheet(window.theme_name))
     window._focus_visibility = None
     window.focus_action = QAction('Chế độ tập trung', window); window.focus_action.setShortcut(QKeySequence('F')); window.focus_action.triggered.connect(window._toggle_focus); window.addAction(window.focus_action)
-    for sequence, callback in [('Ctrl+O', window.open_dialog), ('Ctrl+E', window.export_current), ('Ctrl+Return', window.start_clean), ('Ctrl+Z', lambda: window.canvas and window.canvas.undo()), ('Ctrl+Shift+Z', lambda: window.canvas and window.canvas.redo()), ('K', window.rail.buttons['mask'].click), ('R', window.raw_button.click), ('C', window.rail.buttons['compare'].click), ('0', lambda: window.canvas and window.canvas.fit_width()), ('+', lambda: window._zoom_by(1.2)), ('-', lambda: window._zoom_by(1 / 1.2))]:
+    for sequence, callback in [('Ctrl+O', window.open_dialog), ('Ctrl+E', window.export_current), ('Ctrl+Return', window.clean_from_ui), ('Ctrl+Z', lambda: window.canvas and window.canvas.undo()), ('Ctrl+Shift+Z', lambda: window.canvas and window.canvas.redo()), ('K', window.rail.buttons['mask'].click), ('R', window.raw_button.click), ('C', window.rail.buttons['compare'].click), ('0', lambda: window.canvas and window.canvas.fit_width()), ('+', lambda: window._zoom_by(1.2)), ('-', lambda: window._zoom_by(1 / 1.2))]:
         action = QAction(window); action.setShortcut(QKeySequence(sequence)); action.triggered.connect(callback); window.addAction(action)
     for key, index in [('B', 0), ('E', 1), ('M', 2), ('L', 3), ('H', 4), ('Z', 5)]:
         action = QAction(window); action.setShortcut(QKeySequence(key)); action.triggered.connect(lambda checked=False, i=index: window._choose_tool(i)); window.addAction(action)

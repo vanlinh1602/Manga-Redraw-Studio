@@ -2,6 +2,10 @@
 
 [Quản lý tài liệu](README.md) · [PRD](../../PRD.md)
 
+## 1.8 — 04/12/2026
+
+- Cho phép chọn nhiều mark, xem từng kết quả và Clean riêng; giữ candidate hợp lệ của mark không đổi. Store thử nghiệm v6 và giới hạn migration được mô tả tại [ADR-0008](../adr/0008-selective-mark-clean.md).
+
 ## 1.7 — 04/12/2026
 
 - Theo yêu cầu chủ sản phẩm, luồng UI dùng một mask trang và tự nhóm các phần gần nhau thay cho danh sách quản lý vùng thủ công. Policy thử nghiệm 1, preset LaMa v2 và quy tắc tương thích được ghi tại [ADR-0007](../adr/0007-automatic-mask-grouping.md). Approved mask, RAW LOCK, GPU tuần tự, invalidation và no-overwrite không thay đổi; chưa tuyên bố gate pass hay chất lượng grouping đã được benchmark.

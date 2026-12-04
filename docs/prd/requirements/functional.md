@@ -10,7 +10,7 @@ Mỗi ID dưới đây có test tại [acceptance tests](../quality/acceptance-t
 | FR-002 | V1/P1 | Import ZIP/CBZ an toàn; natural sort theo path tương đối, tie-break ổn định; không đọc file thực thi hay liên kết | AT-003 |
 | FR-003 | M0/P0 | Tạo project tự chứa, copy source không sửa đổi; lưu baseline, hash, kích thước, thứ tự và nguồn gốc import | AT-001, AT-020 |
 | FR-004 | M1/P0 | Detector adapter đề xuất bbox/polygon/mask và confidence nếu có; ưu tiên SFX Hàn; không tự duyệt | AT-004, AT-027 |
-| FR-005 | M0/P0 | Editor brush/eraser, rectangle/polygon, zoom/pan, grow và undo/redo; tọa độ ảnh gốc. Luồng chuẩn chỉnh một mask trang, không yêu cầu quản lý danh sách vùng thủ công; tự xác định nhóm xử lý theo policy có version | AT-005, AT-010, AT-012 |
+| FR-005 | M0/P0 | Editor brush/eraser, rectangle/polygon, zoom/pan, grow và undo/redo; tọa độ ảnh gốc. Tự xác định mark từ một mask trang theo policy có version, cho chọn một/nhiều mark để Clean và xem so sánh riêng; giữ kết quả hợp lệ của mark không đổi | AT-005, AT-010, AT-012, AT-022 |
 | FR-006 | M0/P0 | Duyệt mask có revision/hash; sửa mask làm mất approval và vô hiệu hóa candidate/QC phụ thuộc | AT-006, AT-022 |
 | FR-007 | Hoãn sau v1 | OpenCV adapter chạy crop ở CPU, thống nhất mask polarity, trả patch đúng contract; giữ ID và định nghĩa lịch sử | AT-007 (hoãn) |
 | FR-008 | M0/P0 | LaMa adapter load đúng checkpoint/hash, chạy NVIDIA GPU, không phụ thuộc UI; thiếu model/GPU báo có cách khắc phục, không fallback CPU ngầm | AT-008, AT-018, AT-032 |

@@ -71,11 +71,14 @@ class Workspace:
         self.export_root = Path(export_root)
         self._pages = {}
         self._imports = []
+        self._mark_jobs = {}
         self._executor = ThreadPoolExecutor(max_workers=1)
+        self._sync_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='mark-sync')
         self._backend = backend
         self._worker = CleanWorker(self._executor, backend=backend) if backend else CleanWorker(self._executor)
 
     def close(self):
+        self._sync_executor.shutdown(wait=True, cancel_futures=True)
         self._executor.shutdown(wait=True, cancel_futures=True)
         if self._backend is not None and hasattr(self._backend, 'close'):
             self._backend.close()
@@ -95,6 +98,24 @@ class Workspace:
     def clean(self, page):
         return self._worker.submit(page.session)
 
+    def sync_marks(self, page, selection):
+        """Bind detected marks to the current approved page mask snapshot."""
+        return self.store.sync_mark_groups(page.page_id, page.region,
+                                           self.store.current_revision(page.region), selection.marks)
+
+    def sync_marks_async(self, page, selection, revision):
+        return self._sync_executor.submit(self.store.sync_mark_groups_in_worker, page.page_id,
+                                          page.region, revision, selection.marks)
+
+    def clean_mark(self, page, mark_id):
+        """Submit a single explicitly selected mark using the existing worker."""
+        region = self.store.mark_region_for_fingerprint(page.page_id, mark_id)
+        session = PersistentCleanSession(self.store, region)
+        session.approve_mask()
+        job = self._worker.submit(session)
+        self._mark_jobs.setdefault(page.page_id, []).append(job)
+        return job
+
     def collect(self, page, job):
         self._worker.collect(job.session, job)
 
@@ -105,6 +126,8 @@ class Workspace:
         return self._worker.poll(job)
 
     def preview(self, page):
+        if self.store.has_mark_groups(page.page_id):
+            return self.store.mark_composition(page.page_id)[0]
         if len(page.regions) == 1:
             return self.store.candidate_preview(page.region)
         return self.store.page_composition(page.page_id)[0]
@@ -128,7 +151,16 @@ class Workspace:
         return compose(original, patches)[0]
 
     def export(self, page):
-        result, mask, selected = page.session.current_composition()
+        jobs = self._mark_jobs.get(page.page_id, [])
+        pending = [job for job in jobs if not job.future.done()
+                   or not (job.collected or job.cancelled or job.timed_out)]
+        self._mark_jobs[page.page_id] = pending
+        if pending:
+            raise ValueError('JOB_RUNNING')
+        if self.store.has_mark_groups(page.page_id):
+            result, mask, selected = self.store.mark_composition(page.page_id)
+        else:
+            result, mask, selected = page.session.current_composition()
         original = self.store.baseline_for_region(page.region)
         with Image.open(self.store.page_source_path(page.page_id)) as source:
             icc = source.info.get('icc_profile')

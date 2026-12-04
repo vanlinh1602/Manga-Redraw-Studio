@@ -14,7 +14,7 @@ Scheduler có một GPU lease toàn app, một worker inference nặng cùng lú
 
 Mỗi submit có `request_fingerprint = hash(source, mask revision/hash, crop plan, backend/model/workflow versions, resolved params, seed)`, và attempt_id riêng. Request mới chọn random seed phải resolve thành số trước fingerprint. Retry network ưu tiên reconcile handle/history. Một candidate chỉ ingest một lần theo attempt/backend_job_id. Đủ job succeeded chưa có nghĩa page accepted hoặc export succeeded.
 
-Với mask trang được tự phân nhóm, một attempt gắn snapshot approved mask/revision. Các nhóm chạy tuần tự trong attempt; không công bố candidate một phần nếu bất kỳ nhóm lỗi, bị hủy, timeout hay snapshot đã stale. Tiến độ chỉ báo số nhóm đã xử lý thực tế nếu có; khi không có sự kiện thì dùng trạng thái không xác định. Fingerprint pin grouping policy/params; provenance giữ các crop/model/device/tile thực tế. Xem [ADR-0007](../../adr/0007-automatic-mask-grouping.md).
+Với mask trang được tự phân nhóm, mỗi mark được chọn có attempt và snapshot mask riêng, chạy tuần tự. Mark đã hoàn tất hợp lệ được giữ khi mark sau lỗi hoặc bị hủy; kết quả trễ, snapshot stale không được ingest. Xuất bị chặn khi job mark đang chạy hoặc chờ nhận kết quả. Fingerprint và provenance giữ dữ liệu request/crop/model/device/tile thực tế. Xem [ADR-0008](../../adr/0008-selective-mark-clean.md).
 
 ## OOM, timeout, crash
 

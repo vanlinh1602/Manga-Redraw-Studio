@@ -28,6 +28,57 @@ class CanvasTests(unittest.TestCase):
         self.app.processEvents()
         return page, canvas
 
+    def test_rectangle_preview_tracks_drag_without_modifying_mask(self):
+        page, canvas = self.make_canvas(); canvas.tool = 'rectangle'
+        start, end = QPoint(140, 140), QPoint(220, 210)
+        QTest.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+        QTest.mouseMove(canvas.viewport(), end)
+        self.assertTrue(canvas._selection_preview.isVisible())
+        self.assertFalse(page.editor.mask.any())
+        QTest.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+        self.assertFalse(canvas._selection_preview.isVisible())
+        self.assertTrue(page.editor.mask.any())
+
+    def test_polygon_and_brush_show_preview_and_cancel_on_tool_change(self):
+        page, canvas = self.make_canvas(); canvas.tool = 'polygon'
+        QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(140,140))
+        QTest.mouseMove(canvas.viewport(), QPoint(180,180))
+        self.assertTrue(canvas._path_preview.isVisible())
+        self.assertFalse(page.editor.mask.any())
+        canvas.tool = 'brush'
+        self.assertFalse(canvas._path_preview.isVisible())
+        QTest.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(140,140))
+        QTest.mouseMove(canvas.viewport(), QPoint(180,180))
+        self.assertTrue(canvas._path_preview.isVisible())
+        self.assertFalse(page.editor.mask.any())
+        QTest.keyClick(canvas, Qt.Key.Key_Escape)
+        self.assertFalse(canvas._path_preview.isVisible())
+        self.assertFalse(page.editor.mask.any())
+
+    def test_hiding_mark_only_changes_overlay_pixels(self):
+        from core.application.mark_selection import MarkSelection
+        page, canvas = self.make_canvas()
+        page.editor.rectangle((10,10),(20,20)); page.editor.rectangle((100,100),(110,110))
+        before = page.editor.mask.copy(); marks = MarkSelection(before).marks
+        canvas.set_hidden_marks((marks[0],))
+        image = canvas._overlay.pixmap().toImage()
+        self.assertEqual(image.pixelColor(15,15).alpha(), 0)
+        self.assertEqual(image.pixelColor(105,105).alpha(), 255)
+        np.testing.assert_array_equal(page.editor.mask, before)
+        canvas.set_hidden_marks(())
+        self.assertEqual(canvas._overlay.pixmap().toImage().pixelColor(15,15).alpha(), 255)
+        pixels = np.zeros((2000, 1000, 3), np.uint8)
+        canvas.show_result(pixels); canvas.set_hidden_marks((marks[0],))
+        result = canvas._base.pixmap().toImage()
+        self.assertEqual(result.pixelColor(15,15).red(), 255)
+        self.assertEqual(result.pixelColor(105,105).red(), 0)
+        self.assertEqual(pixels[15,15,0], 0)
+        canvas.show_edit()
+        self.assertEqual(canvas._overlay.pixmap().toImage().pixelColor(15,15).alpha(), 0)
+        canvas.show_result(pixels)
+        canvas.set_hidden_marks(())
+        self.assertEqual(canvas._base.pixmap().toImage().pixelColor(15,15).red(), 0)
+
     def test_raw_view_hides_mask_and_rejects_edits_until_edit_view(self):
         page, canvas = self.make_canvas()
         canvas.show_original()
