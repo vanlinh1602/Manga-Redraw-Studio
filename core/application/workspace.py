@@ -17,10 +17,49 @@ from core.infrastructure.project_store import ProjectStore
 class Page:
     def __init__(self, store, page_id, name):
         self.store, self.page_id, self.name = store, page_id, name
-        self.region = store.create_region(page_id)
-        self.session = PersistentCleanSession(store, self.region)
-        original = store.baseline_for_region(self.region)
-        self.editor = MaskEditor(original.shape[1], original.shape[0])
+        self._regions = []
+        self._active = 0
+        self.add_region()
+
+    @property
+    def regions(self):
+        return [item[0] for item in self._regions]
+
+    @property
+    def region(self):
+        return self._regions[self._active][0]
+
+    @property
+    def session(self):
+        return self._regions[self._active][1]
+
+    @property
+    def editor(self):
+        return self._regions[self._active][2]
+
+    def add_region(self):
+        region = self.store.create_region(self.page_id)
+        original = self.store.baseline_for_region(region)
+        self._regions.append((region, PersistentCleanSession(self.store, region),
+                              MaskEditor(original.shape[1], original.shape[0])))
+        self._active = len(self._regions) - 1
+        return region
+
+    def select_region(self, index):
+        if type(index) is not int or not 0 <= index < len(self._regions):
+            raise ValueError('Invalid region')
+        self._active = index
+
+    def move_region(self, offset):
+        target = self._active + offset
+        if offset not in (-1, 1) or not 0 <= target < len(self._regions):
+            return False
+        reordered = self._regions.copy()
+        reordered[self._active], reordered[target] = reordered[target], reordered[self._active]
+        self.store.set_region_order(self.page_id, [item[0] for item in reordered])
+        self._regions = reordered
+        self._active = target
+        return True
 
     def save_edit(self):
         self.session.edit_mask(self.editor.mask)
@@ -56,7 +95,7 @@ class Workspace:
         return self._worker.submit(page.session)
 
     def collect(self, page, job):
-        self._worker.collect(page.session, job)
+        self._worker.collect(job.session, job)
 
     def cancel(self, job):
         return self._worker.cancel(job)
@@ -65,7 +104,9 @@ class Workspace:
         return self._worker.poll(job)
 
     def preview(self, page):
-        return self.store.candidate_preview(page.region)
+        if len(page.regions) == 1:
+            return self.store.candidate_preview(page.region)
+        return self.store.page_composition(page.page_id)[0]
 
     def export(self, page):
         result, mask = page.session.approved_composition()
@@ -99,11 +140,16 @@ class Workspace:
                               'mask_union_sha256': sha256(mask.tobytes()).hexdigest(),
                               'outside_changed_pixels': 0,
                               'icc_preserved': True})
-                entry['selected_patch_provenance'] = self.store.candidate_provenance(page.region)
+                if len(page.regions) == 1:
+                    entry['selected_patch_provenance'] = self.store.candidate_provenance(page.region)
+                else:
+                    _, _, selected = self.store.page_composition(page.page_id)
+                    entry['selected_patches'] = [dict(item, provenance=self.store.candidate_provenance(item['region_id']))
+                                                 for item in selected]
             if item.error:
                 entry['reason'] = item.error
             pages.append(entry)
-        manifest = {'m0_manifest_version': 1, 'state': 'completed' if len(pages) == 1 and pages[0]['status'] == 'exported' else 'partial', 'pages': pages}
+        manifest = {'m0_manifest_version': 2 if len(page.regions) > 1 else 1, 'state': 'completed' if len(pages) == 1 and pages[0]['status'] == 'exported' else 'partial', 'pages': pages}
         with (run / 'manifest.json').open('x', encoding='utf-8', newline='\n') as stream:
             json.dump(manifest, stream, ensure_ascii=False, indent=2)
             stream.flush()

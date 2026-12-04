@@ -25,9 +25,9 @@ SQLite là nguồn sự thật metadata; `schema_version=1` ở bảng `meta`. I
 
 ## Store thử nghiệm M0
 
-Store thử nghiệm dùng các bảng `m0_attempts`, `m0_candidates`, `m0_compositions`, `m0_candidate_provenance`, `m0_request_snapshots` và marker `m0_store_version=4`. Đây là tập con nội bộ, chưa phải schema project v1 đầy đủ. Khi mở version 2 hoặc 3, store khóa writer, kiểm integrity, tạo backup SQLite tên mới rồi migrate trong transaction; version 1 và version mới hơn bị từ chối. Attempt cũ không có snapshot và candidate cũ không có provenance trả `null`; không bịa dữ liệu lịch sử. Luồng LaMa lưu request contract v1 trước submit; các worker thử khác vẫn có thể dùng snapshot M0 cũ.
+Store thử nghiệm dùng các bảng `m0_attempts`, `m0_candidates`, `m0_compositions`, `m0_page_compositions`, `m0_candidate_provenance`, `m0_request_snapshots` và marker `m0_store_version=5`. Đây là tập con nội bộ, chưa phải schema project v1 đầy đủ. Khi mở version 2, 3 hoặc 4, store khóa writer, kiểm integrity, tạo backup SQLite tên mới rồi migrate trong transaction; version 1 và version mới hơn bị từ chối. Attempt cũ không có snapshot và candidate cũ không có provenance trả `null`; không bịa dữ liệu lịch sử. Luồng LaMa lưu request contract v1 trước submit; các worker thử khác vẫn có thể dùng snapshot M0 cũ.
 
-Store chỉ cho duyệt composition trang có đúng một region. Trang nhiều region cần composition và review toàn trang. Provenance M0 chưa đầy đủ như schema v1 và recovery đầy đủ vẫn cần triển khai; không xem store này là bằng chứng nghiệm thu G1/G2.
+Trang nhiều region dùng `m0_page_compositions` với revision, selection gồm region/candidate/mask/order/hash, hash ảnh và hợp mask, trạng thái accepted/stale; chỉnh mask, tạo vùng, chạy candidate mới hoặc đổi thứ tự thu hồi approval trang. Approval một vùng cũ vẫn được đọc theo `m0_compositions`; migration không tự tạo approval trang. Export thử nhiều vùng dùng `m0_manifest_version=2` với danh sách selection/provenance; export một vùng giữ version 1. Chưa hỗ trợ nhiều candidate để người dùng chọn trong một region. Provenance M0 và recovery chưa đầy đủ như schema v1; không xem store này là bằng chứng nghiệm thu G1/G2.
 
 ## Ví dụ request snapshot
 

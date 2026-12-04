@@ -30,6 +30,12 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
+_PAGE_COMPOSITIONS = '''CREATE TABLE m0_page_compositions(
+    id TEXT PRIMARY KEY, page_id TEXT NOT NULL REFERENCES pages(id), revision INTEGER NOT NULL,
+    selection_json TEXT NOT NULL, pixel_sha256 TEXT NOT NULL, mask_sha256 TEXT NOT NULL,
+    accepted_at TEXT NOT NULL, status TEXT NOT NULL, UNIQUE(page_id, revision))'''
+
+
 def _lock(stream):
     try:
         if os.name == 'nt':
@@ -58,12 +64,14 @@ class ProjectStore:
             self._db.execute('PRAGMA foreign_keys=ON')
             row = self._db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
             marker = self._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone()
-            if row is None or row[0] != '1' or marker not in (('2',), ('3',), ('4',)):
+            if row is None or row[0] != '1' or marker not in (('2',), ('3',), ('4',), ('5',)):
                 raise ValueError('SCHEMA_TOO_NEW or unsupported schema')
             if marker == ('2',):
                 self._migrate_v2()
             if marker == ('3',):
                 self._migrate_v3()
+            if marker == ('4',):
+                self._migrate_v4()
             with self._db:
                 self._db.execute("UPDATE m0_attempts SET state='interrupted' WHERE state IN ('running','cancel_requested')")
         except BaseException:
@@ -90,9 +98,10 @@ class ProjectStore:
                 CREATE TABLE m0_request_snapshots(attempt_id TEXT PRIMARY KEY REFERENCES m0_attempts(id), snapshot_json TEXT NOT NULL, fingerprint TEXT NOT NULL);
 
             ''')
+            db.execute(_PAGE_COMPOSITIONS)
             now = _now()
             db.execute('INSERT INTO meta VALUES (?,?)', ('schema_version', '1'))
-            db.execute('INSERT INTO meta VALUES (?,?)', ('m0_store_version', '4'))
+            db.execute('INSERT INTO meta VALUES (?,?)', ('m0_store_version', '5'))
             db.execute('INSERT INTO projects VALUES (?,?,?,?,?,?,?)', (str(uuid4()), name, now, now, '0.0.0', 1, '{}'))
             db.commit()
         finally:
@@ -131,7 +140,8 @@ class ProjectStore:
                 self._db.execute('BEGIN IMMEDIATE')
                 self._db.execute('CREATE TABLE m0_candidate_provenance(candidate_id TEXT PRIMARY KEY REFERENCES m0_candidates(id), provenance_json TEXT NOT NULL)')
                 self._db.execute('CREATE TABLE m0_request_snapshots(attempt_id TEXT PRIMARY KEY REFERENCES m0_attempts(id), snapshot_json TEXT NOT NULL, fingerprint TEXT NOT NULL)')
-                self._db.execute("UPDATE meta SET value='4' WHERE key='m0_store_version'")
+                self._db.execute(_PAGE_COMPOSITIONS)
+                self._db.execute("UPDATE meta SET value='5' WHERE key='m0_store_version'")
         except BaseException:
             if not backup_valid:
                 backup.unlink(missing_ok=True)
@@ -156,10 +166,35 @@ class ProjectStore:
             with self._db:
                 self._db.execute('BEGIN IMMEDIATE')
                 self._db.execute('CREATE TABLE m0_request_snapshots(attempt_id TEXT PRIMARY KEY REFERENCES m0_attempts(id), snapshot_json TEXT NOT NULL, fingerprint TEXT NOT NULL)')
-                self._db.execute("UPDATE meta SET value='4' WHERE key='m0_store_version'")
+                self._db.execute(_PAGE_COMPOSITIONS)
+                self._db.execute("UPDATE meta SET value='5' WHERE key='m0_store_version'")
         except BaseException:
             if not backup_valid:
                 backup.unlink(missing_ok=True)
+            raise
+
+    def _migrate_v4(self):
+        if self._db.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+            raise IntegrityError('Project integrity check failed')
+        backup = self.root / ('project-v4-backup-' + str(uuid4()) + '.sqlite3')
+        with backup.open('xb'):
+            pass
+        backup_valid = False
+        try:
+            target = sqlite3.connect(backup)
+            try:
+                self._db.backup(target)
+                if target.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+                    raise IntegrityError('Backup integrity check failed')
+                backup_valid = True
+            finally:
+                target.close()
+            with self._db:
+                self._db.execute('BEGIN IMMEDIATE')
+                self._db.execute(_PAGE_COMPOSITIONS)
+                self._db.execute("UPDATE meta SET value='5' WHERE key='m0_store_version'")
+        except BaseException:
+            if not backup_valid: backup.unlink(missing_ok=True)
             raise
 
     def _path(self, relative):
@@ -194,6 +229,7 @@ class ProjectStore:
     def create_region(self, page_id):
         region = str(uuid4())
         with self._db:
+            self._invalidate_page(page_id)
             order = self._db.execute('SELECT COUNT(*) FROM regions WHERE page_id=?', (page_id,)).fetchone()[0]
             self._db.execute('INSERT INTO regions VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                 (region, page_id, 'unknown', None, None, None, '[]', order, None, 'draft', None))
@@ -227,6 +263,7 @@ class ProjectStore:
             if sha256(path.read_bytes()).digest() != sha256(data).digest():
                 raise IntegrityError('Artifact write verification failed')
             with self._db:
+                self._invalidate_page(self._page_for_region(region))
                 self._db.execute('INSERT INTO mask_revisions VALUES (?,?,?,?,?,?,?)',
                     (region, revision, path.relative_to(self.root).as_posix(), sha256(data).hexdigest(), current, None, None))
                 self._db.execute("UPDATE m0_attempts SET state='stale' WHERE region_id=? AND state='running'", (region,))
@@ -320,6 +357,7 @@ class ProjectStore:
         page = self._page_for_region(region)
         pixel_hash = self._db.execute('SELECT pixel_sha256 FROM pages WHERE id=?', (page,)).fetchone()[0]
         with self._db:
+            self._invalidate_page(page)
             self._db.execute("UPDATE m0_attempts SET state='stale' WHERE region_id=? AND state='running'", (region,))
             self._db.execute("UPDATE m0_candidates SET status='stale' WHERE region_id=? AND status='available'", (region,))
             self._db.execute('INSERT INTO m0_attempts VALUES (?,?,?,?,?,?,?)', (attempt_id, region, revision, mask_hash, pixel_hash, 'running', _now()))
@@ -410,6 +448,7 @@ class ProjectStore:
                 raise IntegrityError('Artifact write verification failed')
             with self._db:
                 self._valid_attempt(region, attempt_id)
+                self._invalidate_page(self._page_for_region(region))
                 self._db.execute('INSERT INTO m0_candidates VALUES (?,?,?,?,?,?,?,?,?)', (candidate_id, attempt_id, region, revision, path.relative_to(self.root).as_posix(), sha256(data).hexdigest(), json.dumps(list(bbox)), 'available', _now()))
                 self._db.execute('INSERT INTO m0_candidate_provenance VALUES (?,?)', (candidate_id, json.dumps(provenance or {}, sort_keys=True, allow_nan=False)))
                 self._db.execute("UPDATE m0_attempts SET state='succeeded' WHERE id=? AND state='running'", (attempt_id,))
@@ -448,6 +487,76 @@ class ProjectStore:
 
     def candidate_preview(self, region):
         return self._candidate(region)[2]
+
+    def _invalidate_page(self, page_id):
+        self._db.execute("UPDATE m0_page_compositions SET status='stale' WHERE page_id=? AND status='accepted'", (page_id,))
+
+    def page_regions(self, page_id):
+        return [row[0] for row in self._db.execute('SELECT id FROM regions WHERE page_id=? ORDER BY order_index,id', (page_id,))]
+
+    def set_region_order(self, page_id, regions):
+        current = self.page_regions(page_id)
+        if len(regions) != len(current) or len(set(regions)) != len(current) or set(regions) != set(current):
+            raise ValueError('Invalid region order')
+        if regions == current:
+            return
+        with self._db:
+            self._invalidate_page(page_id)
+            self._db.executemany('UPDATE regions SET order_index=? WHERE id=? AND page_id=?',
+                                 [(index, region, page_id) for index, region in enumerate(regions)])
+
+    def page_composition(self, page_id):
+        regions = self.page_regions(page_id)
+        if not regions:
+            raise ValueError('No regions')
+        original = self.baseline_for_region(regions[0])
+        height, width = original.shape[:2]
+        patches, selection = [], []
+        for order, region in enumerate(regions):
+            candidate, _, result, mask = self._candidate(region)
+            revision = self.current_revision(region)
+            hashes = self._db.execute('''SELECT m.mask_sha256,c.patch_sha256 FROM mask_revisions m
+                JOIN m0_candidates c ON c.region_id=m.region_id AND c.mask_revision=m.revision
+                WHERE c.id=? AND m.region_id=? AND m.revision=?''', (candidate, region, revision)).fetchone()
+            if hashes is None: raise IntegrityError('Candidate metadata missing')
+            patches.append(Patch(region, order, (0, 0, width, height), result[:, :, :3], mask))
+            selection.append({'region_id': region, 'candidate_id': candidate,
+                              'mask_revision': revision, 'order_index': order,
+                              'mask_sha256': hashes[0], 'patch_sha256': hashes[1]})
+        result, union = compose(original, patches)
+        return result, union, selection
+
+    def page_has_overlap(self, page_id):
+        seen = None
+        for region in self.page_regions(page_id):
+            _, _, _, mask = self._candidate(region)
+            current = mask == 255
+            if seen is None:
+                seen = current
+            else:
+                if np.any(seen & current): return True
+                seen |= current
+        return False
+
+    def approve_page(self, page_id):
+        result, union, selection = self.page_composition(page_id)
+        encoded = json.dumps(selection, sort_keys=True, separators=(',', ':'), allow_nan=False)
+        with self._db:
+            self._invalidate_page(page_id)
+            revision = self._db.execute('SELECT COALESCE(MAX(revision),0)+1 FROM m0_page_compositions WHERE page_id=?', (page_id,)).fetchone()[0]
+            self._db.execute('INSERT INTO m0_page_compositions VALUES (?,?,?,?,?,?,?,?)',
+                             (str(uuid4()), page_id, revision, encoded, sha256(result.tobytes()).hexdigest(),
+                              sha256(union.tobytes()).hexdigest(), _now(), 'accepted'))
+
+    def approved_page_composition(self, page_id):
+        row = self._db.execute("SELECT selection_json,pixel_sha256,mask_sha256 FROM m0_page_compositions WHERE page_id=? AND status='accepted' ORDER BY revision DESC LIMIT 1", (page_id,)).fetchone()
+        if row is None:
+            raise ValueError('Result not approved')
+        result, union, selection = self.page_composition(page_id)
+        encoded = json.dumps(selection, sort_keys=True, separators=(',', ':'), allow_nan=False)
+        if row != (encoded, sha256(result.tobytes()).hexdigest(), sha256(union.tobytes()).hexdigest()):
+            raise IntegrityError('Composition changed after approval')
+        return result, union
 
     def candidate_provenance(self, region):
         candidate_id = self._candidate(region)[0]

@@ -99,7 +99,14 @@ class PersistentCleanSession:
             self._attempt = None
 
     def approve_result(self):
-        self._store.approve_candidate(self._region)
+        page = self._store._page_for_region(self._region)
+        if len(self._store.page_regions(page)) == 1:
+            self._store.approve_candidate(self._region)
+        else:
+            self._store.approve_page(page)
 
     def approved_composition(self):
-        return self._store.approved_composition(self._region)
+        page = self._store._page_for_region(self._region)
+        if len(self._store.page_regions(page)) == 1:
+            return self._store.approved_composition(self._region)
+        return self._store.approved_page_composition(page)

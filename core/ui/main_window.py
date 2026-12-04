@@ -37,6 +37,11 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self.center)
         panel = QWidget(); panel.setMaximumWidth(300); panel_layout = QVBoxLayout(panel)
         self.details = QLabel('Chưa có ảnh'); self.details.setWordWrap(True); panel_layout.addWidget(self.details)
+        panel_layout.addWidget(QLabel('Vùng đang chỉnh'))
+        self.regions = QComboBox(); self.regions.currentIndexChanged.connect(self._select_region); panel_layout.addWidget(self.regions)
+        for label, callback in [('Thêm vùng', self.add_region), ('Đưa vùng lên', lambda: self.move_region(-1)),
+                                ('Đưa vùng xuống', lambda: self.move_region(1))]:
+            button = QPushButton(label); button.clicked.connect(callback); panel_layout.addWidget(button)
         for text, callback in [('Duyệt mask',self.approve_mask),('Clean LaMa GPU',self.start_clean),('Hủy Clean',self.cancel_clean),('Xem ảnh gốc',self.show_original),('Xem kết quả',self.show_result),('Duyệt kết quả',self.approve_result),('Xuất PNG',self.export_current)]:
             button = QPushButton(text); button.clicked.connect(callback); panel_layout.addWidget(button)
         help_text = QLabel('Đa giác: nhấn chuột phải để kết thúc. Kéo bằng nút chuột giữa để pan. Cuộn chuột để zoom.')
@@ -108,10 +113,48 @@ class MainWindow(QMainWindow):
                 self.center_layout.removeWidget(self.canvas); self.canvas.deleteLater()
             self.empty.hide(); self.center_layout.addWidget(canvas)
             self.canvas = canvas; self.current_page = page
+            self.regions.blockSignals(True)
+            self.regions.clear()
+            self.regions.addItems([f'Vùng {index + 1}' for index in range(len(page.regions))])
+            self.regions.setCurrentIndex(page.regions.index(page.region))
+            self.regions.blockSignals(False)
             shape = page.editor.mask.shape
             self.details.setText(f'{page.name}\nKích thước gốc: {shape[1]} × {shape[0]} px\nMask và kết quả cần được duyệt riêng.')
             self._set_tool()
             self._set_zoom()
+        except Exception as exc: self._error(exc)
+
+    def _select_region(self, index):
+        if self.current_page is None or index < 0: return
+        if self.active_job is not None:
+            self.notice.setText('Clean đang chạy; vui lòng chờ trước khi đổi vùng.')
+            self.regions.blockSignals(True)
+            self.regions.setCurrentIndex(self.current_page.regions.index(self.current_page.region))
+            self.regions.blockSignals(False)
+            return
+        try:
+            self.current_page.select_region(index)
+            self._select_page(self.pages.currentRow())
+        except Exception as exc: self._error(exc)
+
+    def add_region(self):
+        if self.current_page is None: return
+        if self.active_job is not None:
+            self.notice.setText('Clean đang chạy; vui lòng chờ trước khi thêm vùng.'); return
+        try:
+            self.current_page.add_region()
+            self._select_page(self.pages.currentRow())
+            self.notice.setText('Đã thêm vùng; hãy chỉnh và duyệt mask.')
+        except Exception as exc: self._error(exc)
+
+    def move_region(self, offset):
+        if self.current_page is None: return
+        if self.active_job is not None:
+            self.notice.setText('Clean đang chạy; vui lòng chờ trước khi đổi thứ tự.'); return
+        try:
+            if self.current_page.move_region(offset):
+                self._select_page(self.pages.currentRow())
+                self.notice.setText('Đã đổi thứ tự ghép; cần duyệt lại kết quả trang.')
         except Exception as exc: self._error(exc)
 
     def _sync_zoom(self, factor):
@@ -163,11 +206,13 @@ class MainWindow(QMainWindow):
         try:
             self.workspace.collect(page, job)
             if page is self.current_page and not self.show_result(): return
-            provenance = self.workspace.store.candidate_provenance(page.region) or {}
-            if 'TILE_SEAM_REVIEW' in provenance.get('warnings', []):
-                self.notice.setText('Đã tạo kết quả từ nhiều tile; hãy kiểm tra đường nối và duyệt trước khi xuất.')
-            else:
-                self.notice.setText('Đã tạo kết quả; hãy xem và duyệt trước khi xuất.')
+            warnings = []
+            if len(page.regions) > 1 and self.workspace.store.page_has_overlap(page.page_id):
+                warnings.append('Các vùng chồng nhau; vùng ở sau thắng.')
+            if any('TILE_SEAM_REVIEW' in (self.workspace.store.candidate_provenance(region) or {}).get('warnings', [])
+                   for region in page.regions):
+                warnings.append('Hãy kiểm tra đường nối tile.')
+            self.notice.setText(' '.join(warnings + ['Hãy xem và duyệt kết quả trước khi xuất.']))
         except Exception as exc: self._error(exc)
 
     def show_original(self):
@@ -177,6 +222,8 @@ class MainWindow(QMainWindow):
         if self.current_page is None: return
         try:
             self.canvas.show_result(self.workspace.preview(self.current_page))
+            if len(self.current_page.regions) > 1 and self.workspace.store.page_has_overlap(self.current_page.page_id):
+                self.notice.setText('Các vùng có phần chồng nhau; vùng ở sau thắng. Hãy kiểm tra trước khi duyệt.')
             return True
         except Exception as exc:
             self._error(exc)

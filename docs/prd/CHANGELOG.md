@@ -4,6 +4,7 @@
 
 ## Bổ sung thử nghiệm — 04/12/2026
 
+- Store M0 version 5 thử nghiệm approval toàn trang nhiều region và manifest nhiều patch version 2; giữ đường đọc approval một region cũ, không thay phạm vi gate.
 - Ghi nhận extension tile plan v1 của LaMa adapter 0.2 và tương thích request crop nhỏ; chưa thay đổi phạm vi, gate hoặc ngưỡng nghiệm thu.
 
 ## 1.5 — 03/12/2026

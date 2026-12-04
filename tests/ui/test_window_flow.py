@@ -41,6 +41,46 @@ class WindowFlowTests(unittest.TestCase):
         self.assertTrue(np.array_equal(arr[0,0], img[0,0]))
         self.assertTrue((arr[6:8,6:8] != 0).any())
 
+    def test_region_controls_keep_edits_separate_and_change_order(self):
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        root = Path(temp.name); source = root/'test.png'
+        Image.new('RGB',(16,16),'white').save(source)
+        workspace = Workspace(root/'project',root/'exports'); self.addCleanup(workspace.close)
+        window = MainWindow(workspace); self.addCleanup(window.close)
+        window.open_paths([source]); page = window.current_page
+        page.editor.rectangle((1,1),(4,4)); page.save_edit()
+        window.add_region()
+        self.assertEqual(len(page.regions), 2)
+        self.assertFalse(page.editor.mask.any())
+        page.editor.rectangle((8,8),(12,12)); page.save_edit()
+        second = page.region
+        window.move_region(-1)
+        self.assertEqual(page.regions[0], second)
+        window.regions.setCurrentIndex(1)
+        self.assertEqual(page.editor.mask[1,1], 255)
+        self.assertEqual(page.editor.mask[8,8], 0)
+
+    def test_two_regions_require_page_review_and_show_overlap_warning(self):
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        root = Path(temp.name); source = root/'test.png'
+        Image.new('RGB',(16,16),'white').save(source)
+        def backend(image, mask):
+            return (0,0,16,16), np.zeros((16,16,3), np.uint8)
+        workspace = Workspace(root/'project',root/'exports', backend); self.addCleanup(workspace.close)
+        window = MainWindow(workspace); self.addCleanup(window.close)
+        window.open_paths([source]); page = window.current_page
+        page.editor.rectangle((1,1),(8,8)); page.save_edit(); window.approve_mask()
+        window.start_clean(); window.active_job.future.result(timeout=10); window._poll()
+        window.add_region()
+        page.editor.rectangle((5,5),(12,12)); page.save_edit(); window.approve_mask()
+        window.start_clean(); window.active_job.future.result(timeout=10); window._poll()
+        self.assertIn('chồng nhau', window.notice.text())
+        self.assertIsNone(window.export_current())
+        window.approve_result()
+        self.assertTrue(window.export_current().is_file())
+        window.move_region(-1)
+        self.assertIsNone(window.export_current())
+
     def test_preview_error_remains_visible_after_worker_finishes(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
         root = Path(temp.name); source = root / 'a.png'

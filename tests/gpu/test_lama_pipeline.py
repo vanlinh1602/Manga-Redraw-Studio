@@ -16,6 +16,36 @@ from hashlib import sha256
 
 @unittest.skipUnless(os.environ.get('MRS_GPU_TEST') == '1', 'requires prepared CUDA runtime and model')
 class LamaPipelineTests(unittest.TestCase):
+    def test_two_real_gpu_regions_review_and_export(self):
+        tool = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory(dir=tool / 'temp') as folder:
+            root = Path(folder); source = root / 'page.png'
+            pixels = np.full((128,128,4), 180, np.uint8); pixels[...,3] = 83
+            pixels[30:90,30:90,:3] = 0
+            Image.fromarray(pixels).save(source); original_bytes = source.read_bytes()
+            workspace = Workspace(root / 'project', root / 'exports', LamaBackend(tool, 'approved_for_declared_use'))
+            try:
+                page = workspace.page(workspace.import_files([source])[0].page_id)
+                page.editor.rectangle((30,30),(70,70)); page.save_edit(); page.session.approve_mask()
+                mask1 = page.editor.mask.copy()
+                job = workspace.clean(page); job.future.result(timeout=120); workspace.collect(page, job)
+                page.add_region()
+                page.editor.rectangle((60,60),(90,90)); page.save_edit(); page.session.approve_mask()
+                mask2 = page.editor.mask.copy()
+                job = workspace.clean(page); job.future.result(timeout=120); workspace.collect(page, job)
+                page.session.approve_result(); output = workspace.export(page)
+                with Image.open(output) as image: result = np.array(image)
+                union = (mask1 != 0) | (mask2 != 0)
+                self.assertTrue(np.array_equal(result[~union], pixels[~union]))
+                self.assertTrue(np.array_equal(result[...,3], pixels[...,3]))
+                self.assertEqual(source.read_bytes(), original_bytes)
+                manifest = json.loads((output.parent / 'manifest.json').read_text(encoding='utf-8'))
+                selected = manifest['pages'][0]['selected_patches']
+                self.assertEqual(len(selected), 2)
+                self.assertTrue(all(x['provenance']['actual_device'] == 'cuda:0' for x in selected))
+            finally:
+                workspace.close()
+
     def test_real_gpu_tiled_mask_preserves_rgba_and_source(self):
         tool = Path(__file__).resolve().parents[2]
         with tempfile.TemporaryDirectory(dir=tool / 'temp') as folder:

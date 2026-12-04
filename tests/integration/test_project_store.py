@@ -62,10 +62,11 @@ class ProjectStoreTests(unittest.TestCase):
     def test_v2_migration_creates_readable_backup(self):
         self.store._db.execute('DROP TABLE m0_candidate_provenance')
         self.store._db.execute('DROP TABLE m0_request_snapshots')
+        self.store._db.execute('DROP TABLE m0_page_compositions')
         self.store._db.execute("UPDATE meta SET value='2' WHERE key='m0_store_version'")
         self.store._db.commit(); self.store.close()
         self.store = ProjectStore.open(self.root / 'project')
-        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('4',))
+        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('5',))
         backups = list((self.root / 'project').glob('project-v2-backup-*.sqlite3'))
         self.assertEqual(len(backups), 1)
         with closing(sqlite3.connect(backups[0])) as db:
@@ -76,10 +77,11 @@ class ProjectStoreTests(unittest.TestCase):
         self.store.approve_mask(self.region, revision)
         self.store.begin_attempt(self.region, 'old-attempt')
         self.store._db.execute('DROP TABLE m0_request_snapshots')
+        self.store._db.execute('DROP TABLE m0_page_compositions')
         self.store._db.execute("UPDATE meta SET value='3' WHERE key='m0_store_version'")
         self.store._db.commit(); self.store.close()
         self.store = ProjectStore.open(self.root / 'project')
-        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('4',))
+        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('5',))
         self.assertIsNone(self.store.attempt_snapshot('old-attempt'))
         self.assertEqual(self.store._db.execute("SELECT state FROM m0_attempts WHERE id='old-attempt'").fetchone(), ('interrupted',))
         backups = list((self.root / 'project').glob('project-v3-backup-*.sqlite3'))
@@ -94,6 +96,40 @@ class ProjectStoreTests(unittest.TestCase):
         with closing(sqlite3.connect(self.root / 'project' / 'project.sqlite3')) as db:
             self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('3',))
         self.assertEqual(len(list((self.root / 'project').glob('project-v3-backup-*.sqlite3'))), 1)
+
+    def test_v4_migration_creates_backup_without_inventing_approvals(self):
+        self.store._db.execute('DROP TABLE m0_page_compositions')
+        self.store._db.execute("UPDATE meta SET value='4' WHERE key='m0_store_version'")
+        self.store._db.commit(); self.store.close()
+        self.store = ProjectStore.open(self.root / 'project')
+        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('5',))
+        self.assertEqual(self.store._db.execute('SELECT COUNT(*) FROM m0_page_compositions').fetchone(), (0,))
+        backups = list((self.root / 'project').glob('project-v4-backup-*.sqlite3'))
+        self.assertEqual(len(backups), 1)
+        with closing(sqlite3.connect(backups[0])) as db:
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('4',))
+
+    def test_v4_migration_failure_keeps_backup_and_original_version(self):
+        self.store._db.execute("UPDATE meta SET value='4' WHERE key='m0_store_version'")
+        self.store._db.commit(); self.store.close()
+        with self.assertRaises(sqlite3.OperationalError): ProjectStore.open(self.root / 'project')
+        with closing(sqlite3.connect(self.root / 'project' / 'project.sqlite3')) as db:
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('4',))
+        self.assertEqual(len(list((self.root / 'project').glob('project-v4-backup-*.sqlite3'))), 1)
+
+    def test_v4_migration_preserves_single_region_approval(self):
+        revision = self.store.save_mask(self.region, self.mask)
+        self.store.approve_mask(self.region, revision)
+        self.store.begin_attempt(self.region, 'legacy')
+        self.store.save_candidate(self.region, 'legacy', (0,0,5,4), np.zeros((4,5,3), np.uint8))
+        self.store.approve_candidate(self.region)
+        expected, _ = self.store.approved_composition(self.region)
+        self.store._db.execute('DROP TABLE m0_page_compositions')
+        self.store._db.execute("UPDATE meta SET value='4' WHERE key='m0_store_version'")
+        self.store._db.commit(); self.store.close()
+        self.store = ProjectStore.open(self.root / 'project')
+        actual, _ = self.store.approved_composition(self.region)
+        self.assertTrue(np.array_equal(actual, expected))
 
     def test_v2_migration_failure_keeps_backup_and_old_marker(self):
         self.store._db.execute("UPDATE meta SET value='2' WHERE key='m0_store_version'")
