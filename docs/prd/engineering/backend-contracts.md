@@ -14,6 +14,8 @@
 
 Adapter chuyển input sang tensor/layout riêng bên trong; không để BGR, mask polarity hoặc resize convention rò sang core. Nếu kết quả model sai shape/corrupt/NaN thì `OUTPUT_INVALID`; không tự đoán resize để che lỗi.
 
+Thử nghiệm LaMa adapter `0.2` mở rộng `CropPlan` v1 bằng các trường tùy chọn `tile_size`, `tile_overlap`, `tile_plan_version` khi crop lớn hơn 1024 px; phiên bản 1 dùng 1024/64 px, không resize, tile theo thứ tự hàng rồi cột và trung bình số nguyên ở phần chồng. Adapter lưu bbox tile trong không gian crop và ảnh gốc, hash output, device/precision, thời gian và cảnh báo cần review seam. Request crop nhỏ v1 cũ không có các trường này vẫn được hỗ trợ; tile plan version lạ bị từ chối. `max_input_wh` của capability vẫn là giới hạn mỗi lần inference model, không phải giới hạn tổng crop đã chia tile. Cách ghép là thử nghiệm chưa qua đánh giá chất lượng; xem [ADR-0004](../../adr/0004-lama-tile-plan.md).
+
 ## Contract backend tối thiểu
 
 ```text

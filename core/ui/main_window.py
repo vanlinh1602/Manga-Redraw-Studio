@@ -163,7 +163,11 @@ class MainWindow(QMainWindow):
         try:
             self.workspace.collect(page, job)
             if page is self.current_page and not self.show_result(): return
-            self.notice.setText('Đã tạo kết quả; hãy xem và duyệt trước khi xuất.')
+            provenance = self.workspace.store.candidate_provenance(page.region) or {}
+            if 'TILE_SEAM_REVIEW' in provenance.get('warnings', []):
+                self.notice.setText('Đã tạo kết quả từ nhiều tile; hãy kiểm tra đường nối và duyệt trước khi xuất.')
+            else:
+                self.notice.setText('Đã tạo kết quả; hãy xem và duyệt trước khi xuất.')
         except Exception as exc: self._error(exc)
 
     def show_original(self):

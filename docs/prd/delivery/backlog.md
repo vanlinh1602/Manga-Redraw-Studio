@@ -92,7 +92,7 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 - Yêu cầu: FR-010, FR-011, FR-016, NFR-001.
 - Nghiệm thu: AT-010, AT-011, AT-012; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Test biên/tile/overlap/alpha, mask rỗng và 1 pixel; backend giả đổi mọi pixel vẫn không vượt A.
-- Bằng chứng: [Báo cáo lõi G1](../../benchmarks/2026-12-03-g1-core/report.md) và [project store thử nghiệm](../../benchmarks/2026-12-03-g1-core/project-store-report.md); chưa đủ bằng chứng nghiệm thu.
+- Bằng chứng: [Báo cáo lõi G1](../../benchmarks/2026-12-03-g1-core/report.md), [project store thử nghiệm](../../benchmarks/2026-12-03-g1-core/project-store-report.md) và [LaMa tile thử nghiệm](../../benchmarks/2026-12-04-lama-tiles/report.md); chưa đủ bằng chứng nghiệm thu.
 
 <a id="task-007"></a>
 

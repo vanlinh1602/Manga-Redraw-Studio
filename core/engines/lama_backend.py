@@ -14,17 +14,19 @@ from core.application.backend_request import InpaintRequest
 from core.image_core.crop import make_crop_plan, prepare_crop
 from core.engines.lama_crop import infer_crop
 from core.engines.lama_cuda import CudaRunner
+from core.engines.lama_tiling import infer_tiled
 from core.engines.lama_loader import load_generator, model_files, verified_sources
 from core.infrastructure.lama_checkpoint import CHECKPOINT_SHA256
 from core.infrastructure.lama_registry import validate_model
 
-_GPU_LEASE = threading.Lock()
+_GPU_LEASE = threading.RLock()
+_ADAPTER_VERSION = '0.2'
 
 
 @dataclass(frozen=True)
 class BackendCapabilities:
     id: str = 'lama.big_places2'
-    adapter_version: str = '0.1'
+    adapter_version: str = _ADAPTER_VERSION
     modes: tuple = ('inpaint',)
     device_types: tuple = ('cuda',)
     supported_input_modes: tuple = ('RGB', 'RGBA')
@@ -108,8 +110,6 @@ class LamaBackend:
     def prepare_request(self, request, context):
         """Stage a private model-input crop and freeze its v1 request."""
         plan = make_crop_plan(request.mask, context=32, multiple=8)
-        if max(plan.model_input_wh) > 1024:
-            raise ValueError('INPUT_INVALID: crop exceeds 1024 pixels')
         crop, mask = prepare_crop(request.image, request.mask, plan)
         job_id = str(uuid4())
         temp = self.root / 'temp'
@@ -125,14 +125,17 @@ class LamaBackend:
                 Image.fromarray(pixels).save(stream, format='PNG')
             hashes.append(hashlib.sha256(path.read_bytes()).hexdigest())
         prefix = directory.relative_to(self.root).as_posix()
+        crop_plan = {'bbox_source': list(plan.bbox_source), 'context_px': plan.context_px,
+                     'pad_ltrb': list(plan.pad_ltrb), 'source_crop_wh': list(plan.source_crop_wh),
+                     'model_input_wh': list(plan.model_input_wh), 'scale_xy': [1, 1],
+                     'transform_version': plan.transform_version}
+        if max(plan.model_input_wh) > 1024:
+            crop_plan.update({'tile_size': 1024, 'tile_overlap': 64, 'tile_plan_version': 1})
         return InpaintRequest.create(job_id=job_id, attempt_id=request.attempt_id,
             project_id=context['project_id'], page_id=context['page_id'], region_id=context['region_id'],
             source_pixel_sha256=hashlib.sha256(request.image.tobytes()).hexdigest(),
             approved_mask_revision=request.revision, approved_mask_sha256=context['approved_mask_sha256'],
-            crop_plan={'bbox_source': list(plan.bbox_source), 'context_px': plan.context_px,
-                       'pad_ltrb': list(plan.pad_ltrb), 'source_crop_wh': list(plan.source_crop_wh),
-                       'model_input_wh': list(plan.model_input_wh), 'scale_xy': [1, 1],
-                       'transform_version': plan.transform_version},
+            crop_plan=crop_plan,
             crop_image_ref=prefix + '/crop.png', inference_mask_ref=prefix + '/mask.png',
             backend_id='lama.big_places2', model_id='big-lama', model_sha256=CHECKPOINT_SHA256,
             workflow_id=None, workflow_sha256=None, preset_id='lama-m0', preset_version=1,
@@ -164,8 +167,11 @@ class LamaBackend:
             if not isinstance(params[key], str) or len(params[key]) != 64 or any(c not in '0123456789abcdef' for c in params[key]):
                 raise ValueError('INPUT_INVALID: input hash')
         plan = data['crop_plan']
+        tiled = max(plan['model_input_wh']) > 1024
         if (plan['transform_version'] != 1 or plan['scale_xy'] != [1, 1]
-                or any(x % 8 or x > 1024 for x in plan['model_input_wh'])
+                or any(x % 8 or x > 100000 for x in plan['model_input_wh'])
+                or plan['model_input_wh'][0] * plan['model_input_wh'][1] > 100_000_000
+                or (tiled and (plan.get('tile_size'), plan.get('tile_overlap'), plan.get('tile_plan_version')) != (1024, 64, 1))
                 or plan['source_crop_wh'][0] + plan['pad_ltrb'][0] + plan['pad_ltrb'][2] != plan['model_input_wh'][0]
                 or plan['source_crop_wh'][1] + plan['pad_ltrb'][1] + plan['pad_ltrb'][3] != plan['model_input_wh'][1]):
             raise ValueError('INPUT_INVALID: unsupported crop plan')
@@ -253,9 +259,10 @@ class LamaBackend:
         for ref, expected, mode in ((data['crop_image_ref'], data['resolved_parameters']['crop_sha256'], 'RGB'),
                                     (data['inference_mask_ref'], data['resolved_parameters']['inference_mask_sha256'], 'L')):
             try:
+                limit = max(8 * 1024 * 1024, data['crop_plan']['model_input_wh'][0] * data['crop_plan']['model_input_wh'][1] * 4 + 65536)
                 with self._local_path(ref).open('rb') as stream:
-                    raw = stream.read(8 * 1024 * 1024 + 1)
-                if len(raw) > 8 * 1024 * 1024:
+                    raw = stream.read(limit + 1)
+                if len(raw) > limit:
                     raise ValueError('INPUT_INVALID: input too large')
                 if hashlib.sha256(raw).hexdigest() != expected:
                     raise ValueError('INPUT_INVALID: input hash')
@@ -272,8 +279,48 @@ class LamaBackend:
         if ((top and mask[:top].any()) or (bottom and mask[-bottom:].any())
                 or (left and mask[:, :left].any()) or (right and mask[:, -right:].any())):
             raise ValueError('INPUT_INVALID: padded mask')
-        patch, actual = self._run_prepared(*arrays)
         w, h = data['crop_plan']['model_input_wh']
+        tiles = []
+        if max(w, h) > 1024:
+            actual_records = []
+            tile_metrics = []
+            def check_cancel():
+                with self._lock:
+                    if handle.cancelled:
+                        raise ValueError('CANCELLED')
+                    if handle.timed_out or time.monotonic() - handle.submitted_at >= data['timeout_s']:
+                        handle.timed_out = True
+                        raise ValueError('TIMEOUT')
+            def run_tile(crop, mask):
+                started = time.monotonic()
+                value, actual = self._run_prepared(crop, mask)
+                actual_records.append(actual)
+                if isinstance(value, np.ndarray):
+                    tile_metrics.append({'output_pixel_sha256': hashlib.sha256(value.tobytes()).hexdigest(),
+                                         'duration_s': time.monotonic() - started,
+                                         'actual_device': actual.get('actual_device'),
+                                         'actual_precision': actual.get('actual_precision')})
+                return value
+            if not _GPU_LEASE.acquire(blocking=False):
+                raise RuntimeError('BACKEND_UNAVAILABLE: GPU busy')
+            try:
+                patch, tiles = infer_tiled(*arrays, run_tile, check_cancel=check_cancel)
+            finally:
+                _GPU_LEASE.release()
+            if not actual_records or any(item != actual_records[0] for item in actual_records[1:]):
+                raise ValueError('OUTPUT_INVALID: inconsistent tile device')
+            actual = actual_records[0]
+            source_x0, source_y0, source_x1, source_y1 = data['crop_plan']['bbox_source']
+            pad_left, pad_top, _, _ = data['crop_plan']['pad_ltrb']
+            for tile, metrics in zip(tiles, tile_metrics):
+                tile.update(metrics)
+                x0, y0, x1, y1 = tile['bbox']
+                tile['bbox_source'] = [max(source_x0, source_x0 + x0 - pad_left),
+                                       max(source_y0, source_y0 + y0 - pad_top),
+                                       min(source_x1, source_x0 + x1 - pad_left),
+                                       min(source_y1, source_y0 + y1 - pad_top)]
+        else:
+            patch, actual = self._run_prepared(*arrays)
         if not isinstance(patch, np.ndarray) or patch.dtype != np.uint8 or patch.shape != (h, w, 3):
             raise ValueError('OUTPUT_INVALID')
         left, top, _, _ = data['crop_plan']['pad_ltrb']
@@ -292,16 +339,17 @@ class LamaBackend:
             with path.open('xb') as stream:
                 Image.fromarray(cropped).save(stream, format='PNG')
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        warnings = ['TILE_SEAM_REVIEW'] if len(tiles) > 1 else []
         provenance = {'request_fingerprint': request.fingerprint, 'request_snapshot': data,
-                      'backend_id': data['backend_id'], 'adapter_version': '0.1',
+                      'backend_id': data['backend_id'], 'adapter_version': _ADAPTER_VERSION,
                       'model_id': data['model_id'], 'model_sha256': data['model_sha256'],
                       'model_files': [{'relative_path': item.relative_path, 'sha256': item.sha256} for item in model_files()],
                       'workflow_sha256': None, 'resolved_parameters': data['resolved_parameters'],
                       'requested_device': 'cuda:0', 'requested_precision': 'float32',
                       'requested_seed': None, 'actual_seed': None, 'duration_s': time.monotonic() - start,
-                      'warnings': [], **actual}
+                      'tiles': tiles, 'warnings': warnings, **actual}
         return PatchResult(candidate, path.relative_to(self.root).as_posix(), digest,
-                           (width, height), data['crop_plan'], provenance)
+                           (width, height), data['crop_plan'], provenance, tuple(warnings))
 
     def capabilities(self):
         return BackendCapabilities()
@@ -341,7 +389,7 @@ class LamaBackend:
         return HealthReport('available', None, 'Model và CUDA sẵn sàng để thử tải.')
 
     def request_parameters(self):
-        return {'backend_id': 'lama.big_places2', 'adapter_version': '0.1',
+        return {'backend_id': 'lama.big_places2', 'adapter_version': _ADAPTER_VERSION,
                 'model_sha256': CHECKPOINT_SHA256, 'context_px': 32,
                 'input_multiple': 8, 'requested_device': 'cuda:0',
                 'requested_precision': 'float32', 'seed': None}
@@ -360,7 +408,7 @@ class LamaBackend:
                 return self._runner(rgb, inference_mask)
             bbox, rgb = infer_crop(image, mask, run, context=32, multiple=8)
             torch = self._runner.torch
-            provenance = {'backend_id': 'lama.big_places2', 'adapter_version': '0.1',
+            provenance = {'backend_id': 'lama.big_places2', 'adapter_version': _ADAPTER_VERSION,
                           'model_sha256': CHECKPOINT_SHA256, 'runtime_version': torch.__version__,
                           'source_pixel_sha256': hashlib.sha256(image.tobytes()).hexdigest(),
                           'mask_pixel_sha256': hashlib.sha256(mask.tobytes()).hexdigest(),

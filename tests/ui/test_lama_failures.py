@@ -68,7 +68,7 @@ class LamaFailureFlowTests(unittest.TestCase):
                 finally:
                     window.close(); workspace.close()
 
-    def test_oversized_mask_explains_crop_limit_and_keeps_editing_available(self):
+    def test_oversized_mask_runs_tiled_and_prompts_review_of_seams(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder); source = root / 'long.png'
             Image.new('RGB', (1100, 128), 'white').save(source)
@@ -78,15 +78,13 @@ class LamaFailureFlowTests(unittest.TestCase):
             try:
                 window.open_paths([source]); page = window.current_page
                 page.editor.rectangle((50, 30), (1050, 60)); page.save_edit(); window.approve_mask()
-                window.start_clean()
+                def runner(crop, mask):
+                    return np.full_like(crop, 128), {'actual_device':'cuda:0', 'actual_precision':'float32'}
+                with patch.object(backend, '_run_prepared', side_effect=runner):
+                    window.start_clean(); window.active_job.future.result(timeout=10); window._poll()
                 self.assertIsNone(window.active_job)
-                self.assertIn('1024', window.notice.text())
-                self.assertIn('mask', window.notice.text().lower())
-                self.assertIn('nhỏ', window.notice.text().lower())
-                self.assertNotIn('INPUT_INVALID', window.notice.text())
-                self.assertEqual(workspace.store._db.execute('SELECT COUNT(*) FROM m0_candidates').fetchone()[0], 0)
-                page.editor.rectangle((10, 80), (15, 85)); page.save_edit()
-                self.assertIsNotNone(page.editor.mask)
+                self.assertIn('đường nối', window.notice.text().lower())
+                self.assertEqual(workspace.store._db.execute('SELECT COUNT(*) FROM m0_candidates').fetchone()[0], 1)
             finally:
                 window.close(); workspace.close()
 

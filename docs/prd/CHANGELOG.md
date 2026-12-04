@@ -2,6 +2,10 @@
 
 [Quản lý tài liệu](README.md) · [PRD](../../PRD.md)
 
+## Bổ sung thử nghiệm — 04/12/2026
+
+- Ghi nhận extension tile plan v1 của LaMa adapter 0.2 và tương thích request crop nhỏ; chưa thay đổi phạm vi, gate hoặc ngưỡng nghiệm thu.
+
 ## 1.5 — 03/12/2026
 
 - Chủ sản phẩm chuyển các giai đoạn G0–G4 sang Windows NVIDIA GPU; Clean CPU và máy không GPU hoãn sau v1. ADR-0003 thay ADR-0001; FR-007/NFR-016 và AT-007/031 được giữ lịch sử và hoãn, thêm NFR-017/AT-032. G1 cần LaMa GPU; không thay RAW LOCK hoặc ngưỡng QC.

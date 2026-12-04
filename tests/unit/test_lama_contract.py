@@ -85,6 +85,14 @@ class LamaContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'INPUT_INVALID'):
             self.backend.submit(request)
 
+    def test_large_request_requires_known_tile_plan_version(self):
+        plan = dict(self.values['crop_plan'], bbox_source=[0,0,1032,8], source_crop_wh=[1032,8],
+                    model_input_wh=[1032,8], pad_ltrb=[0,0,0,0], tile_size=1024,
+                    tile_overlap=64, tile_plan_version=2)
+        request = InpaintRequest.create(**dict(self.values, crop_plan=plan))
+        with self.assertRaisesRegex(ValueError, 'INPUT_INVALID'):
+            self.backend.submit(request)
+
     def test_mask_padding_must_not_expand_inference_area(self):
         path = self.root / 'temp/job/mask.png'
         Image.fromarray(np.full((8,8), 255, np.uint8)).save(path)

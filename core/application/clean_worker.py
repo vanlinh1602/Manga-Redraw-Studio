@@ -133,8 +133,9 @@ class CleanWorker:
                 if path.parent != self._backend._local_path(submitted['output_temp_dir']):
                     raise ValueError('OUTPUT_INVALID: backend result path')
                 with path.open('rb') as stream:
-                    data = stream.read(8 * 1024 * 1024 + 1)
-                if len(data) > 8 * 1024 * 1024:
+                    limit = max(8 * 1024 * 1024, result.patch_wh[0] * result.patch_wh[1] * 4 + 65536)
+                    data = stream.read(limit + 1)
+                if len(data) > limit:
                     raise ValueError('OUTPUT_INVALID: patch too large')
                 if sha256(data).hexdigest() != result.patch_sha256:
                     raise ValueError('OUTPUT_INVALID')

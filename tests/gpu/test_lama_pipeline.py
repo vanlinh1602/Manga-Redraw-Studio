@@ -16,6 +16,31 @@ from hashlib import sha256
 
 @unittest.skipUnless(os.environ.get('MRS_GPU_TEST') == '1', 'requires prepared CUDA runtime and model')
 class LamaPipelineTests(unittest.TestCase):
+    def test_real_gpu_tiled_mask_preserves_rgba_and_source(self):
+        tool = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory(dir=tool / 'temp') as folder:
+            root = Path(folder); source = root / 'ảnh dài.png'
+            pixels = np.full((96, 1120, 4), 160, np.uint8); pixels[..., 3] = 85
+            pixels[35:60, 20:1100, :3] = 0
+            Image.fromarray(pixels).save(source); original = source.read_bytes()
+            workspace = Workspace(root / 'project', root / 'exports', LamaBackend(tool, 'approved_for_declared_use'))
+            try:
+                page = workspace.page(workspace.import_files([source])[0].page_id)
+                page.editor.rectangle((20,35), (1100,60)); page.save_edit()
+                mask = page.editor.mask.copy(); page.session.approve_mask()
+                job = workspace.clean(page); job.future.result(timeout=180); workspace.collect(page, job)
+                page.session.approve_result(); output = workspace.export(page)
+                with Image.open(output) as image: result = np.array(image)
+                self.assertTrue(np.array_equal(result[mask == 0], pixels[mask == 0]))
+                self.assertTrue(np.array_equal(result[..., 3], pixels[..., 3]))
+                self.assertEqual(source.read_bytes(), original)
+                provenance = workspace.store.candidate_provenance(page.region)
+                self.assertGreater(len(provenance['tiles']), 1)
+                self.assertEqual(provenance['actual_device'], 'cuda:0')
+                self.assertIn('TILE_SEAM_REVIEW', provenance['warnings'])
+            finally:
+                workspace.close()
+
     def test_local_healthcheck_without_loading_weights(self):
         tool = Path(__file__).resolve().parents[2]
         backend = LamaBackend(tool, 'approved_for_declared_use')
