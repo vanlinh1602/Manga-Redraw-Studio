@@ -67,6 +67,92 @@ class PersistentPipelineTests(unittest.TestCase):
         self.assertEqual(stored['actual_device'], provenance['actual_device'])
         self.assertEqual(stored['attempt_id'], job.request.attempt_id)
         self.assertEqual(len(stored['request_fingerprint']), 64)
+        self.assertEqual(stored['request_snapshot']['context']['region_id'], self.region)
+        self.assertEqual(stored['request_snapshot']['context']['page_id'], self.page)
+        self.assertEqual(len(stored['request_snapshot']['context']['approved_mask_sha256']), 64)
+
+    def test_backend_cannot_replace_the_submitted_snapshot(self):
+        self.session.edit_mask(self.mask); self.session.approve_mask()
+        class Backend:
+            def request_parameters(self):
+                return {'backend_id': 'lama.test', 'requested_device': 'cuda:0'}
+            def __call__(self, image, mask):
+                return (0, 0, 12, 12), np.zeros((12, 12, 3), np.uint8), {
+                    'backend_id': 'lama.test', 'request_snapshot': {'forged': True},
+                    'request_fingerprint': 'forged'}
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            worker = CleanWorker(executor, backend=Backend())
+            job = worker.submit(self.session)
+            job.future.result(timeout=10)
+            worker.collect(self.session, job)
+        stored = self.store.candidate_provenance(self.region)
+        self.assertEqual(stored['request_fingerprint'], job.request_fingerprint)
+        self.assertEqual(stored['request_snapshot']['backend_parameters']['requested_device'], 'cuda:0')
+        self.assertNotIn('forged', stored['request_snapshot'])
+
+    def test_snapshot_is_persisted_before_executor_submission_and_is_immutable(self):
+        self.session.edit_mask(self.mask); self.session.approve_mask()
+        class InspectingExecutor:
+            def __init__(self, store): self.store = store
+            def submit(self, fn, image, mask):
+                row = self.store._db.execute('SELECT attempt_id, snapshot_json, fingerprint FROM m0_request_snapshots').fetchone()
+                self.saved = row
+                from concurrent.futures import Future
+                return Future()
+        executor = InspectingExecutor(self.store)
+        worker = CleanWorker(executor)
+        job = worker.submit(self.session)
+        self.assertEqual(executor.saved, (job.request.attempt_id, job.request_snapshot_json, job.request_fingerprint))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.save_attempt_snapshot(self.region, job.request.attempt_id, job.request_snapshot_json, job.request_fingerprint)
+        self.assertEqual(self.store.attempt_snapshot(job.request.attempt_id), (job.request_snapshot_json, job.request_fingerprint))
+
+    def test_tampered_persisted_request_blocks_result(self):
+        self.session.edit_mask(self.mask); self.session.approve_mask()
+        def backend(image, mask):
+            return (0, 0, 12, 12), np.zeros((12, 12, 3), np.uint8), {'backend_id': 'test'}
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            worker = CleanWorker(executor, backend=backend)
+            job = worker.submit(self.session)
+            job.future.result(timeout=10)
+            self.store._db.execute("UPDATE m0_request_snapshots SET fingerprint=? WHERE attempt_id=?", ('0' * 64, job.request.attempt_id))
+            self.store._db.commit()
+            with self.assertRaisesRegex(ValueError, 'STALE_REVISION|INPUT_INVALID'):
+                worker.collect(self.session, job)
+        self.assertEqual(self.store._db.execute('SELECT COUNT(*) FROM m0_candidates').fetchone()[0], 0)
+
+    def test_timeout_persists_interrupted_attempt_before_late_result(self):
+        from concurrent.futures import Future
+        self.session.edit_mask(self.mask); self.session.approve_mask()
+        class Deferred:
+            def __init__(self): self.future = Future()
+            def submit(self, *args): self.future.set_running_or_notify_cancel(); return self.future
+        executor = Deferred()
+        worker = CleanWorker(executor, timeout_s=5)
+        with patch('core.application.clean_worker.time.monotonic', return_value=10):
+            job = worker.submit(self.session)
+        with patch('core.application.clean_worker.time.monotonic', return_value=16):
+            self.assertEqual(worker.poll(job), 'timeout_waiting')
+        self.assertEqual(self.store._db.execute('SELECT state FROM m0_attempts WHERE id=?', (job.request.attempt_id,)).fetchone(), ('interrupted',))
+        executor.future.set_result(((0,0,12,12), np.zeros((12,12,3), np.uint8)))
+        with self.assertRaisesRegex(ValueError, 'TIMEOUT'): worker.collect(self.session, job)
+
+    def test_backend_report_must_match_submitted_model_and_source(self):
+        self.session.edit_mask(self.mask); self.session.approve_mask()
+        class Backend:
+            def request_parameters(self):
+                return {'backend_id': 'lama.test', 'model_sha256': 'a' * 64}
+            def __call__(self, image, mask):
+                return (0, 0, 12, 12), np.zeros((12, 12, 3), np.uint8), {
+                    'backend_id': 'lama.test', 'model_sha256': 'b' * 64,
+                    'source_pixel_sha256': 'c' * 64}
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            worker = CleanWorker(executor, backend=Backend())
+            job = worker.submit(self.session)
+            job.future.result(timeout=10)
+            with self.assertRaisesRegex(ValueError, 'STALE_REVISION'):
+                worker.collect(self.session, job)
+        self.assertEqual(self.store._db.execute('SELECT COUNT(*) FROM m0_candidates').fetchone()[0], 0)
 
     def test_failed_backend_ends_attempt(self):
         self.session.edit_mask(self.mask); self.session.approve_mask()

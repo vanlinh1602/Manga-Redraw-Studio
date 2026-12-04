@@ -61,14 +61,39 @@ class ProjectStoreTests(unittest.TestCase):
 
     def test_v2_migration_creates_readable_backup(self):
         self.store._db.execute('DROP TABLE m0_candidate_provenance')
+        self.store._db.execute('DROP TABLE m0_request_snapshots')
         self.store._db.execute("UPDATE meta SET value='2' WHERE key='m0_store_version'")
         self.store._db.commit(); self.store.close()
         self.store = ProjectStore.open(self.root / 'project')
-        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('3',))
+        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('4',))
         backups = list((self.root / 'project').glob('project-v2-backup-*.sqlite3'))
         self.assertEqual(len(backups), 1)
         with closing(sqlite3.connect(backups[0])) as db:
             self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('2',))
+
+    def test_v3_migration_preserves_legacy_attempt_and_creates_backup(self):
+        revision = self.store.save_mask(self.region, self.mask)
+        self.store.approve_mask(self.region, revision)
+        self.store.begin_attempt(self.region, 'old-attempt')
+        self.store._db.execute('DROP TABLE m0_request_snapshots')
+        self.store._db.execute("UPDATE meta SET value='3' WHERE key='m0_store_version'")
+        self.store._db.commit(); self.store.close()
+        self.store = ProjectStore.open(self.root / 'project')
+        self.assertEqual(self.store._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('4',))
+        self.assertIsNone(self.store.attempt_snapshot('old-attempt'))
+        self.assertEqual(self.store._db.execute("SELECT state FROM m0_attempts WHERE id='old-attempt'").fetchone(), ('interrupted',))
+        backups = list((self.root / 'project').glob('project-v3-backup-*.sqlite3'))
+        self.assertEqual(len(backups), 1)
+        with closing(sqlite3.connect(backups[0])) as db:
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('3',))
+
+    def test_v3_migration_failure_rolls_back_and_preserves_backup(self):
+        self.store._db.execute("UPDATE meta SET value='3' WHERE key='m0_store_version'")
+        self.store._db.commit(); self.store.close()
+        with self.assertRaises(sqlite3.OperationalError): ProjectStore.open(self.root / 'project')
+        with closing(sqlite3.connect(self.root / 'project' / 'project.sqlite3')) as db:
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('3',))
+        self.assertEqual(len(list((self.root / 'project').glob('project-v3-backup-*.sqlite3'))), 1)
 
     def test_v2_migration_failure_keeps_backup_and_old_marker(self):
         self.store._db.execute("UPDATE meta SET value='2' WHERE key='m0_store_version'")
@@ -78,5 +103,14 @@ class ProjectStoreTests(unittest.TestCase):
         with closing(sqlite3.connect(self.root / 'project' / 'project.sqlite3')) as db:
             self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('2',))
         self.assertEqual(len(list((self.root / 'project').glob('project-v2-backup-*.sqlite3'))), 1)
+
+    def test_v2_migration_second_step_failure_rolls_back_first_step(self):
+        self.store._db.execute('DROP TABLE m0_candidate_provenance')
+        self.store._db.execute("UPDATE meta SET value='2' WHERE key='m0_store_version'")
+        self.store._db.commit(); self.store.close()
+        with self.assertRaises(sqlite3.OperationalError): ProjectStore.open(self.root / 'project')
+        with closing(sqlite3.connect(self.root / 'project' / 'project.sqlite3')) as db:
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone(), ('2',))
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='m0_candidate_provenance'").fetchone())
 
 if __name__ == '__main__': unittest.main()

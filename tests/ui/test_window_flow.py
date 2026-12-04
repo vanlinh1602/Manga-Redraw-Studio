@@ -88,4 +88,24 @@ class WindowFlowTests(unittest.TestCase):
         self.assertIn('mask', window.notice.text().lower())
         self.assertNotIn('None', window.notice.text())
 
+    def test_timeout_waits_for_worker_and_never_shows_candidate(self):
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        root = Path(temp.name); source = root/'test.png'
+        Image.new('RGB',(10,10),'white').save(source)
+        workspace = Workspace(root/'project',root/'exports'); self.addCleanup(workspace.close)
+        window = MainWindow(workspace); self.addCleanup(window.close)
+        window.open_paths([source])
+        sentinel = object()
+        window.active_job = sentinel
+        window._job_page = window.current_page
+        with patch.object(workspace, 'poll', return_value='timeout_waiting'), patch.object(workspace, 'collect') as collect:
+            window._poll()
+            self.assertIs(window.active_job, sentinel)
+            self.assertIn('chờ', window.notice.text())
+            collect.assert_not_called()
+        with patch.object(workspace, 'poll', return_value='timed_out'), patch.object(workspace, 'collect', side_effect=ValueError('TIMEOUT')):
+            window._poll()
+            self.assertIsNone(window.active_job)
+            self.assertIn('Quá thời gian', window.notice.text())
+
 if __name__ == '__main__': unittest.main()

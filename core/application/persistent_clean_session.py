@@ -37,20 +37,59 @@ class PersistentCleanSession:
                 provenance.update({'attempt_id': request.attempt_id, 'region_id': self._region,
                                    'approved_mask_revision': request.revision,
                                    'approved_mask_pixel_sha256': request.mask_hash})
-                snapshot = {key: provenance.get(key) for key in ('attempt_id', 'region_id',
-                    'approved_mask_revision', 'approved_mask_pixel_sha256', 'source_pixel_sha256',
-                    'model_sha256', 'backend_id', 'bbox_source', 'context_px', 'input_multiple',
-                    'requested_device', 'requested_precision', 'seed')}
-                fingerprint = json.dumps(snapshot, sort_keys=True, separators=(',', ':'), allow_nan=False)
-                provenance['request_snapshot'] = snapshot
-                provenance['request_fingerprint'] = sha256(fingerprint.encode('utf-8')).hexdigest()
+                snapshot = provenance.get('request_snapshot')
+                if snapshot is not None:
+                    encoded = json.dumps(snapshot, sort_keys=True, separators=(',', ':'),
+                                         ensure_ascii=False, allow_nan=False)
+                    if snapshot.get('contract_version') == 1:
+                        context = self._store.attempt_context(self._region, request.attempt_id)
+                        if (sha256(encoded.encode('utf-8')).hexdigest() != provenance.get('request_fingerprint')
+                                or snapshot.get('attempt_id') != request.attempt_id
+                                or snapshot.get('approved_mask_revision') != request.revision
+                                or any(snapshot.get(key) != value for key, value in context.items())
+                                or self._store.attempt_snapshot(request.attempt_id) != (encoded, provenance.get('request_fingerprint'))):
+                            raise StaleResult('STALE_REVISION')
+                    else:
+                        self._check_m0_snapshot(snapshot, encoded, provenance, request)
             self._store.save_candidate(self._region, request.attempt_id, bbox, rgb, provenance=provenance)
         except StaleRevision as exc:
             raise StaleResult('STALE_REVISION') from exc
         self._attempt = None
 
+    def _check_m0_snapshot(self, snapshot, encoded, provenance, request):
+        if (sha256(encoded.encode('utf-8')).hexdigest() != provenance.get('request_fingerprint')
+                or snapshot.get('attempt_id') != request.attempt_id
+                or snapshot.get('approved_mask_revision') != request.revision
+                or snapshot.get('approved_mask_pixel_sha256') != request.mask_hash
+                or snapshot.get('source_pixel_sha256') != sha256(request.image.tobytes()).hexdigest()):
+            raise StaleResult('STALE_REVISION')
+        if snapshot.get('context') != self._store.attempt_context(self._region, request.attempt_id):
+            raise StaleResult('STALE_REVISION')
+        if self._store.attempt_snapshot(request.attempt_id) != (encoded, provenance.get('request_fingerprint')):
+            raise StaleResult('STALE_REVISION')
+        expected = dict(snapshot.get('backend_parameters', {}))
+        expected.update({'source_pixel_sha256': snapshot['source_pixel_sha256'],
+                         'mask_pixel_sha256': snapshot['approved_mask_pixel_sha256']})
+        if any(key in provenance and provenance[key] != value for key, value in expected.items()):
+            raise StaleResult('STALE_REVISION')
+
+    def request_context(self, request):
+        if self._attempt is not request:
+            raise StaleResult('STALE_REVISION')
+        return self._store.attempt_context(self._region, request.attempt_id)
+
+    def save_request_snapshot(self, request, snapshot_json, fingerprint):
+        if self._attempt is not request:
+            raise StaleResult('STALE_REVISION')
+        self._store.save_attempt_snapshot(self._region, request.attempt_id, snapshot_json, fingerprint)
+
     def cancel_clean(self, request):
         self._store.cancel_attempt(self._region, request.attempt_id)
+        if self._attempt is request:
+            self._attempt = None
+
+    def interrupt_clean(self, request):
+        self._store.interrupt_attempt(self._region, request.attempt_id)
         if self._attempt is request:
             self._attempt = None
 

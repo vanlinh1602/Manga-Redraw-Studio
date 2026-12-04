@@ -5,7 +5,7 @@ import tempfile
 import types
 from pathlib import Path
 from core.infrastructure.lama_checkpoint import prepare_checkpoint
-from core.infrastructure.lama_registry import ModelFile, validate_model
+from core.infrastructure.lama_registry import big_lama_registry_entry, validate_model
 
 _HASHES = {
     'ffc.py': '1647ce037032e533c777fd1d486c61d3ecc0eee7603b8cb96b23d0deffcaf308',
@@ -16,6 +16,10 @@ _HASHES = {
 }
 _CHECKPOINT = 'lama-05cb2be7/big-lama/models/best.ckpt'
 _CONFIG = 'lama-05cb2be7/big-lama/config.yaml'
+
+
+def model_files():
+    return big_lama_registry_entry().files
 
 
 def verified_sources(directory):
@@ -33,9 +37,7 @@ def verified_sources(directory):
 
 def load_generator(root, torch, usage_status, device='cuda:0'):
     root = Path(root)
-    files = [ModelFile(_CHECKPOINT, 'fccb7adffd53ec0974ee5503c3731c2c2f1e7e07856fd9228cdcc0b46fd5d423'),
-             ModelFile(_CONFIG, '4fdeed49926e13b101c4dd9e193acec9e58677dfdb4ba49dd6a3a8927964e2a7')]
-    checkpoint, _ = validate_model(root / 'models', files, usage_status)
+    checkpoint, _ = validate_model(root / 'models', model_files(), usage_status)
     sources = verified_sources(root / 'runtime/lama-upstream/saicinpainting/training/modules')
     if not torch.cuda.is_available():
         raise RuntimeError('BACKEND_UNAVAILABLE')

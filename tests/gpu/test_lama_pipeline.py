@@ -8,10 +8,22 @@ import numpy as np
 from PIL import Image
 from core.application.workspace import Workspace
 from core.engines.lama_backend import LamaBackend
+from core.infrastructure.lama_checkpoint import CHECKPOINT_SHA256
+from core.application.clean_session import CleanRequest
+from uuid import uuid4
+from hashlib import sha256
 
 
 @unittest.skipUnless(os.environ.get('MRS_GPU_TEST') == '1', 'requires prepared CUDA runtime and model')
 class LamaPipelineTests(unittest.TestCase):
+    def test_local_healthcheck_without_loading_weights(self):
+        tool = Path(__file__).resolve().parents[2]
+        backend = LamaBackend(tool, 'approved_for_declared_use')
+        report = backend.healthcheck()
+        self.assertEqual(report.status, 'available')
+        self.assertIsNone(report.code)
+        self.assertIsNone(backend._runner)
+
     def test_ui_actions_run_real_gpu_and_export(self):
         from PySide6.QtWidgets import QApplication
         from core.ui.main_window import MainWindow
@@ -43,6 +55,7 @@ class LamaPipelineTests(unittest.TestCase):
         manifest = json.loads((tool / 'docs/benchmarks/2026-12-03-g0-initial/corpus-manifest.json').read_text(encoding='utf-8'))
         corpus = (tool / manifest['corpus_root']).resolve()
         backend = LamaBackend(tool, 'approved_for_declared_use')
+        self.addCleanup(backend.close)
         seen = set()
         for entry in manifest['images']:
             chapter = entry['path'].split('/')[0]
@@ -56,9 +69,16 @@ class LamaPipelineTests(unittest.TestCase):
                 x, y = (image.width - 512) // 2, (image.height - 512) // 2
                 crop = np.array(image.crop((x, y, x + 512, y + 512)).convert('RGB'))
             mask = np.zeros((512, 512), np.uint8); mask[192:320, 192:320] = 255
-            bbox, patch, provenance = backend(crop, mask)
-            self.assertEqual(patch.shape, (bbox[3] - bbox[1], bbox[2] - bbox[0], 3))
-            self.assertEqual(provenance['actual_device'], 'cuda:0')
+            request = CleanRequest(str(uuid4()), 1, sha256(mask.tobytes()).hexdigest(), crop, mask)
+            context = {'project_id':'gpu-smoke', 'page_id':entry['sha256'], 'region_id':chapter,
+                       'approved_mask_sha256':sha256(mask.tobytes()).hexdigest()}
+            contract = backend.prepare_request(request, context)
+            handle = backend.submit(contract)
+            handle.future.result(timeout=120)
+            result = backend.fetch_result(handle)
+            self.assertEqual(result.patch_wh, tuple(contract.snapshot()['crop_plan']['source_crop_wh']))
+            self.assertEqual(result.provenance['request_fingerprint'], contract.fingerprint)
+            self.assertEqual(result.provenance['actual_device'], 'cuda:0')
             seen.add(chapter)
         self.assertEqual(len(seen), 5)
 
@@ -72,6 +92,9 @@ class LamaPipelineTests(unittest.TestCase):
             source = root / 'ảnh 한글.png'
             Image.fromarray(pixels).save(source)
             original_bytes = source.read_bytes()
+            old_output = root / 'exports' / 'trước' / 'page.png'
+            old_output.parent.mkdir(parents=True)
+            old_output.write_bytes(b'previous output sentinel')
             workspace = Workspace(root / 'project', root / 'exports',
                                   backend=LamaBackend(tool, 'approved_for_declared_use'))
             try:
@@ -89,9 +112,13 @@ class LamaPipelineTests(unittest.TestCase):
                 self.assertTrue(np.array_equal(actual[mask == 0], pixels[mask == 0]))
                 self.assertTrue(np.array_equal(actual[..., 3], pixels[..., 3]))
                 self.assertEqual(source.read_bytes(), original_bytes)
+                self.assertEqual(old_output.read_bytes(), b'previous output sentinel')
                 manifest = json.loads((output.parent / 'manifest.json').read_text(encoding='utf-8'))
                 provenance = manifest['pages'][0]['selected_patch_provenance']
                 self.assertEqual(provenance['actual_device'], 'cuda:0')
                 self.assertEqual(provenance['backend_id'], 'lama.big_places2')
+                self.assertEqual(provenance['request_fingerprint'], job.request_fingerprint)
+                self.assertEqual(provenance['request_snapshot']['contract_version'], 1)
+                self.assertEqual(provenance['model_sha256'], CHECKPOINT_SHA256)
             finally:
                 workspace.close()

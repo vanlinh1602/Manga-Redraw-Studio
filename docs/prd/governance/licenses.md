@@ -17,6 +17,11 @@ Thông tin nguồn công khai kiểm tra ngày 03/12/2026; **phải kiểm lại
 | Crop and Stitch | [Repo tham khảo upstream](https://github.com/comfyorg/comfyui-crop-and-stitch); không mặc nhiên cần nhúng | Chỉ tích hợp nếu có lợi và đã rà license đúng commit; core compositor vẫn do app kiểm |
 | Python/PyTorch/OpenCV/Pillow/NumPy/CUDA runtime/encoder/VAE | Chưa chọn toàn bộ artifact/version | Lập SBOM và kiểm license redistribution/notice theo gói thực tế, không gắn một nhãn cho cả stack |
 
+### Rà soát LaMa ngày 04/12/2026
+
+- Mã upstream ở commit `786f5936b27fb3dacd2b1ad799e4de968ea697e7` có [LICENSE Apache-2.0 tại đúng commit](https://github.com/advimman/lama/blob/786f5936b27fb3dacd2b1ad799e4de968ea697e7/LICENSE). Đây là bằng chứng cho mã repository, không tự xác nhận điều khoản cho checkpoint.
+- Với checkpoint SHA-256 `fccb7adffd53ec0974ee5503c3731c2c2f1e7e07856fd9228cdcc0b46fd5d423`, chưa tìm được điều khoản weights và quyền phân phối được xác nhận cho đúng artifact. Một [yêu cầu làm rõ upstream](https://github.com/advimman/lama/issues/365) vẫn nêu điểm chưa rõ này; nội dung issue là câu hỏi của người dùng, không phải kết luận của chủ sở hữu quyền. Trạng thái weights tiếp tục `unreviewed`, không bundle. Thử nghiệm phi thương mại đã ghi nhận không tự xác lập quyền dùng hoặc phân phối rộng hơn.
+
 Không phân phối model bị gated bằng token tài khoản của tác giả app. Mặc định package app và model tách, nhưng sau khi người dùng chuẩn bị model hợp lệ thì mọi file runtime phải nằm trong thư mục tool để chạy offline. Import model thủ công có checksum và trạng thái license chưa duyệt; việc người dùng có file không tự chứng minh quyền dùng. Với FLUX restricted, chỉ cho declared use đã được rà hoặc chọn backend khác hợp lệ; dùng có trả phí/thương mại phải có cơ sở quyền tương ứng, không chỉ tick một hộp để bỏ hạn chế.
 
 Dữ liệu truyện cần quyền sử dụng thích hợp; không commit truyện riêng tư/có bản quyền vào public fixtures. Phần AI suy đoán và kết quả xuất cần người dùng review theo mục đích phân phối. Chi phí API bắt buộc bằng 0 theo thiết kế local; không cam kết tổng chi phí bằng 0 vì điện, SSD và quyền model có thể phát sinh.

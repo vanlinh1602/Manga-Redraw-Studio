@@ -52,6 +52,7 @@ class MainWindow(QMainWindow):
     def _error(self, exc):
         message = str(exc)
         actions = {
+            'crop exceeds 1024 pixels': 'Vùng bao quanh toàn bộ mask, kể cả ngữ cảnh, vượt 1024 px. Hãy xóa bớt mask để vùng nhỏ hơn rồi duyệt lại; bản thử chưa hỗ trợ chia tile.',
             'MASK_NOT_APPROVED': 'Hãy chỉnh và duyệt mask trước khi Clean.',
             'Empty mask': 'Mask đang rỗng; hãy vẽ vùng cần làm sạch.',
             'STALE_REVISION': 'Mask đã thay đổi; hãy duyệt và chạy Clean lại.',
@@ -66,6 +67,7 @@ class MainWindow(QMainWindow):
             ,'LICENSE_BLOCKED': 'Quyền dùng model chưa được xác nhận.'
             ,'GPU_OOM': 'GPU không đủ bộ nhớ; hãy giảm vùng xử lý và chạy lại.'
             ,'CANCELLED': 'Tác vụ đã hủy; kết quả không được áp dụng.'
+            ,'TIMEOUT': 'Quá thời gian chờ; kết quả muộn đã bị cách ly. Hãy thử lại.'
         }
         for code, action in actions.items():
             if code in message:
@@ -150,7 +152,12 @@ class MainWindow(QMainWindow):
         self.notice.setText('Đã hủy tác vụ.' if confirmed else 'Đã yêu cầu hủy; đang chờ tác vụ dừng.')
 
     def _poll(self):
-        if self.active_job is None or not self.active_job.future.done(): return
+        if self.active_job is None: return
+        status = self.workspace.poll(self.active_job)
+        if status == 'timeout_waiting':
+            self.notice.setText('Quá thời gian chờ; đang chờ tác vụ GPU thực sự dừng.')
+            return
+        if status == 'running': return
         job, page = self.active_job, self._job_page
         self._timer.stop(); self.active_job = None; self._job_page = None
         try:

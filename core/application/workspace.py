@@ -32,10 +32,13 @@ class Workspace:
         self._pages = {}
         self._imports = []
         self._executor = ThreadPoolExecutor(max_workers=1)
+        self._backend = backend
         self._worker = CleanWorker(self._executor, backend=backend) if backend else CleanWorker(self._executor)
 
     def close(self):
         self._executor.shutdown(wait=True, cancel_futures=True)
+        if self._backend is not None and hasattr(self._backend, 'close'):
+            self._backend.close()
         self.store.close()
 
     def import_files(self, paths):
@@ -57,6 +60,9 @@ class Workspace:
 
     def cancel(self, job):
         return self._worker.cancel(job)
+
+    def poll(self, job):
+        return self._worker.poll(job)
 
     def preview(self, page):
         return self.store.candidate_preview(page.region)

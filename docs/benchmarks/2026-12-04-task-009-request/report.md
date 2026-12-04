@@ -1,0 +1,9 @@
+# TASK-009 — snapshot request và kiểm thử hồi quy
+
+- Ngày 04/12/2026. G0 blocked; G1 chưa qua; TASK-009 vẫn in_progress. FR-008/022, NFR-010/017, AT-008/018/022/032: bằng chứng một phần, chưa đánh giá pass toàn bộ.
+- Windows, Python nhúng 3.12.10, runtime thử `runtime/g0-probe`; GPU test dùng runtime LaMa CUDA và checkpoint được mô tả tại [báo cáo tích hợp](../2026-12-04-lama-integration/report.md). Không dùng mock làm bằng chứng model thật.
+- Dùng `runtime/g0-python-3.12.10/python.exe -B -c "import sys,os; sys.path[:0]=['.', 'runtime/g0-probe']; os.environ['QT_QPA_PLATFORM']='offscreen'; import unittest; unittest.main(module=None, argv=['unittest','discover','-s','tests/unit'])"`, thay `tests/unit` bằng `tests/integration`, `tests/ui`: lần lượt 46, 42, 11 test pass.
+- GPU: cùng Python, thiết lập `MRS_GPU_TEST=1`, `QT_QPA_PLATFORM=offscreen`, `TEMP`/`TMP` dưới `temp`, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, chạy unittest discovery `tests/gpu`: 3 test pass. Gồm 5 crop corpus với mask tổng hợp, RGBA → PNG và UI offscreen. Đây không phải đánh giá holdout SFX, UI tương tác thật, hoặc toàn bộ AT-008/032.
+- Worker tạo snapshot M0 và fingerprint trước submit; kết quả không được thay snapshot này. Store kiểm tra context và đối chiếu các trường provenance có mặt. Lỗi submit/thu nhận kết quả làm attempt đang chạy thất bại. Snapshot M0 không phải request contract v1 đầy đủ và chưa được lưu bền vững ở thời điểm submit.
+- Thêm kiểu snapshot request v1 độc lập để kiểm tra cấu trúc và fingerprint; chưa nối vào adapter hoặc worker, chưa chứng minh backend contract. Không thay schema store hoặc migration. Candidate cũ giữ nguyên provenance lịch sử.
+- not_run: healthcheck và lifecycle contract đầy đủ, timeout/cancel thực, GPU OOM thật, kiểm chứng offline bằng giám sát mạng, fault injection disk-full/crash, toàn bộ AT-018/023, Windows tương tác và portable. Runtime/model license phân phối chưa xác minh; không suy quyền từ smoke test.

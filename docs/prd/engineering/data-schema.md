@@ -25,7 +25,7 @@ SQLite là nguồn sự thật metadata; `schema_version=1` ở bảng `meta`. I
 
 ## Store thử nghiệm M0
 
-Store thử nghiệm dùng các bảng `m0_attempts`, `m0_candidates`, `m0_compositions`, `m0_candidate_provenance` và marker `m0_store_version=3`. Đây là tập con nội bộ, chưa phải schema project v1 đầy đủ. Khi mở version 2, store khóa writer, kiểm integrity, tạo backup SQLite tên mới, rồi thêm bảng provenance trong transaction; version 1 và version mới hơn bị từ chối. Candidate cũ không có provenance trả `null`; không bịa dữ liệu lịch sử.
+Store thử nghiệm dùng các bảng `m0_attempts`, `m0_candidates`, `m0_compositions`, `m0_candidate_provenance`, `m0_request_snapshots` và marker `m0_store_version=4`. Đây là tập con nội bộ, chưa phải schema project v1 đầy đủ. Khi mở version 2 hoặc 3, store khóa writer, kiểm integrity, tạo backup SQLite tên mới rồi migrate trong transaction; version 1 và version mới hơn bị từ chối. Attempt cũ không có snapshot và candidate cũ không có provenance trả `null`; không bịa dữ liệu lịch sử. Luồng LaMa lưu request contract v1 trước submit; các worker thử khác vẫn có thể dùng snapshot M0 cũ.
 
 Store chỉ cho duyệt composition trang có đúng một region. Trang nhiều region cần composition và review toàn trang. Provenance M0 chưa đầy đủ như schema v1 và recovery đầy đủ vẫn cần triển khai; không xem store này là bằng chứng nghiệm thu G1/G2.
 

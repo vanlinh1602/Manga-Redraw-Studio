@@ -58,10 +58,12 @@ class ProjectStore:
             self._db.execute('PRAGMA foreign_keys=ON')
             row = self._db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
             marker = self._db.execute("SELECT value FROM meta WHERE key='m0_store_version'").fetchone()
-            if row is None or row[0] != '1' or marker not in (('2',), ('3',)):
+            if row is None or row[0] != '1' or marker not in (('2',), ('3',), ('4',)):
                 raise ValueError('SCHEMA_TOO_NEW or unsupported schema')
             if marker == ('2',):
                 self._migrate_v2()
+            if marker == ('3',):
+                self._migrate_v3()
             with self._db:
                 self._db.execute("UPDATE m0_attempts SET state='interrupted' WHERE state IN ('running','cancel_requested')")
         except BaseException:
@@ -85,11 +87,12 @@ class ProjectStore:
                 CREATE TABLE m0_candidates(id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL UNIQUE REFERENCES m0_attempts(id), region_id TEXT NOT NULL REFERENCES regions(id), mask_revision INTEGER NOT NULL, patch_relpath TEXT NOT NULL, patch_sha256 TEXT NOT NULL, bbox_json TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(region_id,mask_revision) REFERENCES mask_revisions(region_id,revision));
                 CREATE TABLE m0_compositions(id TEXT PRIMARY KEY, candidate_id TEXT NOT NULL REFERENCES m0_candidates(id), pixel_sha256 TEXT NOT NULL, mask_sha256 TEXT NOT NULL, accepted_at TEXT NOT NULL, technical_status TEXT NOT NULL);
                 CREATE TABLE m0_candidate_provenance(candidate_id TEXT PRIMARY KEY REFERENCES m0_candidates(id), provenance_json TEXT NOT NULL);
+                CREATE TABLE m0_request_snapshots(attempt_id TEXT PRIMARY KEY REFERENCES m0_attempts(id), snapshot_json TEXT NOT NULL, fingerprint TEXT NOT NULL);
 
             ''')
             now = _now()
             db.execute('INSERT INTO meta VALUES (?,?)', ('schema_version', '1'))
-            db.execute('INSERT INTO meta VALUES (?,?)', ('m0_store_version', '3'))
+            db.execute('INSERT INTO meta VALUES (?,?)', ('m0_store_version', '4'))
             db.execute('INSERT INTO projects VALUES (?,?,?,?,?,?,?)', (str(uuid4()), name, now, now, '0.0.0', 1, '{}'))
             db.commit()
         finally:
@@ -127,7 +130,33 @@ class ProjectStore:
             with self._db:
                 self._db.execute('BEGIN IMMEDIATE')
                 self._db.execute('CREATE TABLE m0_candidate_provenance(candidate_id TEXT PRIMARY KEY REFERENCES m0_candidates(id), provenance_json TEXT NOT NULL)')
-                self._db.execute("UPDATE meta SET value='3' WHERE key='m0_store_version'")
+                self._db.execute('CREATE TABLE m0_request_snapshots(attempt_id TEXT PRIMARY KEY REFERENCES m0_attempts(id), snapshot_json TEXT NOT NULL, fingerprint TEXT NOT NULL)')
+                self._db.execute("UPDATE meta SET value='4' WHERE key='m0_store_version'")
+        except BaseException:
+            if not backup_valid:
+                backup.unlink(missing_ok=True)
+            raise
+
+    def _migrate_v3(self):
+        if self._db.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+            raise IntegrityError('Project integrity check failed')
+        backup = self.root / ('project-v3-backup-' + str(uuid4()) + '.sqlite3')
+        with backup.open('xb'):
+            pass
+        backup_valid = False
+        try:
+            target = sqlite3.connect(backup)
+            try:
+                self._db.backup(target)
+                if target.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+                    raise IntegrityError('Backup integrity check failed')
+                backup_valid = True
+            finally:
+                target.close()
+            with self._db:
+                self._db.execute('BEGIN IMMEDIATE')
+                self._db.execute('CREATE TABLE m0_request_snapshots(attempt_id TEXT PRIMARY KEY REFERENCES m0_attempts(id), snapshot_json TEXT NOT NULL, fingerprint TEXT NOT NULL)')
+                self._db.execute("UPDATE meta SET value='4' WHERE key='m0_store_version'")
         except BaseException:
             if not backup_valid:
                 backup.unlink(missing_ok=True)
@@ -299,6 +328,45 @@ class ProjectStore:
     def cancel_attempt(self, region, attempt_id):
         with self._db:
             self._db.execute("UPDATE m0_attempts SET state='cancel_requested' WHERE id=? AND region_id=? AND state='running'", (attempt_id, region))
+
+    def interrupt_attempt(self, region, attempt_id):
+        with self._db:
+            self._db.execute("UPDATE m0_attempts SET state='interrupted' WHERE id=? AND region_id=? AND state='running'", (attempt_id, region))
+
+    def attempt_context(self, region, attempt_id):
+        row = self._db.execute('''SELECT p.project_id,p.id,r.id,a.mask_sha256,a.source_pixel_sha256
+            FROM m0_attempts a JOIN regions r ON r.id=a.region_id
+            JOIN pages p ON p.id=r.page_id
+            WHERE a.id=? AND r.id=? AND a.state='running' ''', (attempt_id, region)).fetchone()
+        if row is None:
+            raise StaleRevision('STALE_REVISION')
+        return dict(zip(('project_id', 'page_id', 'region_id', 'approved_mask_sha256',
+                         'source_pixel_sha256'), row))
+
+    def save_attempt_snapshot(self, region, attempt_id, snapshot_json, fingerprint):
+        self._valid_attempt(region, attempt_id)
+        try:
+            snapshot = json.loads(snapshot_json)
+            canonical = json.dumps(snapshot, sort_keys=True, separators=(',', ':'),
+                                   ensure_ascii=False, allow_nan=False)
+            context = self.attempt_context(region, attempt_id)
+            if snapshot.get('contract_version') == 1:
+                matches = all(snapshot.get(key) == value for key, value in context.items())
+                matches = matches and snapshot.get('approved_mask_revision') == self._valid_attempt(region, attempt_id)[0]
+            else:
+                matches = snapshot.get('context') == context
+            if (canonical != snapshot_json or sha256(canonical.encode('utf-8')).hexdigest() != fingerprint
+                    or snapshot.get('attempt_id') != attempt_id or not matches):
+                raise ValueError('INPUT_INVALID: request snapshot')
+        except (TypeError, ValueError, AttributeError):
+            raise ValueError('INPUT_INVALID: request snapshot') from None
+        with self._db:
+            self._valid_attempt(region, attempt_id)
+            self._db.execute('INSERT INTO m0_request_snapshots VALUES (?,?,?)',
+                             (attempt_id, snapshot_json, fingerprint))
+
+    def attempt_snapshot(self, attempt_id):
+        return self._db.execute('SELECT snapshot_json,fingerprint FROM m0_request_snapshots WHERE attempt_id=?', (attempt_id,)).fetchone()
 
     def fail_attempt(self, region, attempt_id):
         with self._db:

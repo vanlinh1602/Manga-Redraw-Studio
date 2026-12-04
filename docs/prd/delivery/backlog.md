@@ -125,7 +125,7 @@ Dependency mô tả đầu vào kỹ thuật; nghiên cứu có thể chạy đ�
 - Yêu cầu: FR-008, FR-022, FR-028.
 - Nghiệm thu: AT-008, AT-018, AT-032; đọc định nghĩa tại [acceptance tests](../quality/acceptance-tests.md).
 - Kết quả cần có: Checkpoint pin/license/hash, GPU device rõ, contract tests + smoke thật, output và provenance đúng; nối UI, duyệt và export.
-- Bằng chứng: [spike LaMa CUDA](../../benchmarks/2026-12-03-lama-cuda-crops/report.md) và [tích hợp thử LaMa GPU](../../benchmarks/2026-12-04-lama-integration/report.md). Luồng thử đã nối UI và GPU; backend contract, provenance, acceptance và runtime phân phối chưa đầy đủ, task vẫn in_progress.
+- Bằng chứng: [spike LaMa CUDA](../../benchmarks/2026-12-03-lama-cuda-crops/report.md), [tích hợp thử LaMa GPU](../../benchmarks/2026-12-04-lama-integration/report.md), [snapshot request](../../benchmarks/2026-12-04-task-009-request/report.md), [snapshot bền vững và timeout](../../benchmarks/2026-12-04-task-009-lifecycle/report.md), [adapter v1 thử nghiệm](../../benchmarks/2026-12-04-task-009-contract/report.md) và [lỗi backend/UI](../../benchmarks/2026-12-04-task-009-errors/report.md). Luồng thử đã nối UI và GPU; registry, provenance, acceptance và runtime phân phối chưa đầy đủ, task vẫn in_progress.
 
 <a id="task-010"></a>
 
